@@ -1,7 +1,11 @@
 // Fodinha — regras do jogo (funções puras, sem rede nem tela)
 (function (root) {
-  const RANKS = ['4', '5', '6', '7', 'Q', 'J', 'K', 'A', '2', '3'];
-  const SUITS = ['o', 'e', 'c', 'p']; // ouros < espadas < copas < paus (manilhas)
+  // Baralho da mesa do Rodrigo: J Q K A 2 3 + manilhas fixas + a Fodinha (4 de ouros)
+  const RANKS = ['J', 'Q', 'K', 'A', '2', '3'];
+  const SUITS = ['o', 'e', 'c', 'p'];
+  const MANILHAS = ['7o', 'Ae', '7c', '4p']; // fraca -> forte; 4 de paus = Zap
+  const ZAP = '4p', FODINHA = '4o';
+  const MANILHA_NAME = { '7o': '7 de ouros', 'Ae': 'Espadilha', '7c': '7 de copas', '4p': 'Zap', '4o': 'Fodinha' };
   const SUIT_SYM = { o: '♦', e: '♠', c: '♥', p: '♣' };
   const SUIT_NAME = { o: 'ouros', e: 'espadas', c: 'copas', p: 'paus' };
 
@@ -9,9 +13,10 @@
 
   function newDeck() {
     const d = [];
-    for (const r of RANKS) for (const s of SUITS) d.push(r + s);
-    return d;
+    for (const r of RANKS) for (const s of SUITS) if (r + s !== 'Ae') d.push(r + s);
+    return d.concat(MANILHAS, [FODINHA]); // 28 cartas
   }
+  const DECK_SIZE = 28;
   function shuffle(a, rnd = Math.random) {
     a = a.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -22,23 +27,35 @@
   }
   const rankOf = (c) => c.slice(0, -1);
   const suitOf = (c) => c.slice(-1);
-  const manilhaOf = (vira) => RANKS[(RANKS.indexOf(rankOf(vira)) + 1) % RANKS.length];
-
-  function power(card, manilha) {
-    if (rankOf(card) === manilha) return 100 + SUITS.indexOf(suitOf(card));
+  const isSpecial = (c) => c === FODINHA || MANILHAS.includes(c);
+  // Força da carta. A Fodinha é a mais fraca de todas, mas mata o Zap.
+  function power(card) {
+    if (card === FODINHA) return -1;
+    const m = MANILHAS.indexOf(card);
+    if (m >= 0) return 100 + m;
     return RANKS.indexOf(rankOf(card));
   }
 
-  // Quem leva a vaza: cartas iguais (mesmo valor, não manilha) se anulam.
-  function trickWinner(trick, manilha) {
-    let rest = trick.slice();
-    while (rest.length) {
-      const top = Math.max(...rest.map((t) => power(t.card, manilha)));
-      const best = rest.filter((t) => power(t.card, manilha) === top);
-      if (best.length === 1) return best[0].pid;
-      rest = rest.filter((t) => power(t.card, manilha) !== top);
-    }
-    return null; // tudo empatou: ninguém leva
+  // Cartas iguais se anulam em pares, na ordem em que foram jogadas
+  // (a 1ª e a 2ª se anulam; uma 3ª igual vale).
+  function cancelled(trick) {
+    const out = new Set(), open = {};
+    trick.forEach((t, i) => {
+      if (isSpecial(t.card)) return;
+      const r = rankOf(t.card);
+      if (open[r] !== undefined) { out.add(open[r]); out.add(i); delete open[r]; }
+      else open[r] = i;
+    });
+    return out;
+  }
+
+  function trickWinner(trick) {
+    const gone = cancelled(trick);
+    const rest = trick.filter((_, i) => !gone.has(i));
+    if (!rest.length) return null; // tudo se anulou: ninguém leva
+    const hasZap = rest.some((t) => t.card === ZAP), fod = rest.find((t) => t.card === FODINHA);
+    if (hasZap && fod) return fod.pid; // Fodinha mata o Zap
+    return rest.reduce((a, b) => (power(b.card) > power(a.card) ? b : a)).pid;
   }
 
   function alive(s) {
@@ -46,7 +63,7 @@
   }
   function maxFor(s) {
     const n = alive(s).length;
-    const cap = Math.floor(39 / n);
+    const cap = Math.floor(DECK_SIZE / n);
     return s.opts.maxCards > 0 ? Math.min(cap, s.opts.maxCards) : cap;
   }
   function nextAlive(s, pid) {
@@ -110,14 +127,13 @@
     let p = s.dealer;
     for (let i = 0; i < alive(s).length; i++) { p = nextAlive(s, p); order.push(p); }
     for (const id of order) { s.hands[id] = deck.splice(0, c); s.taken[id] = 0; }
-    s.vira = deck.shift();
-    s.manilha = manilhaOf(s.vira);
+    s.vira = null;
     s.trick = [];
     s.lastTrick = null;
     s.leader = order[0];
     s.turn = order[0];
     s.phase = 'bid';
-    s.log.push(`Rodada ${s.round}: ${c} carta${c > 1 ? 's' : ''}. Vira ${s.vira}.`);
+    s.log.push(`Rodada ${s.round}: ${c} carta${c > 1 ? 's' : ''} pra cada.`);
     return s;
   }
 
@@ -159,7 +175,7 @@
   // Fecha a vaza (o host chama depois de mostrar as cartas por um instante)
   function closeTrick(s) {
     if (s.phase !== 'trick') return s;
-    const w = trickWinner(s.trick, s.manilha);
+    const w = trickWinner(s.trick);
     if (w) s.taken[w] += 1;
     s.lastTrick = { cards: s.trick, winner: w };
     const leader = w || s.leader;
@@ -213,15 +229,15 @@
 
   // Robô simples para completar mesa / testes
   function botAction(s, pid) {
-    const m = s.manilha;
+    const m = null;
     if (s.phase === 'bid') {
       let est;
       if (s.cards === 1 && s.opts.blindOne) {
         const seen = Object.entries(s.hands).filter(([id]) => id !== pid).map(([, h]) => power(h[0], m));
-        const myGuess = 5; // média
+        const myGuess = 4; // média
         est = seen.every((p) => p < myGuess) ? 1 : 0;
       } else {
-        est = s.hands[pid].filter((c) => power(c, m) >= 8).length;
+        est = s.hands[pid].filter((c) => power(c) >= 4).length;
       }
       est = Math.max(0, Math.min(s.cards, est));
       if (forbiddenBid(s, pid) === est) est = est > 0 ? est - 1 : est + 1;
@@ -241,7 +257,7 @@
     throw new Error('Ação desconhecida');
   }
 
-  const api = { RANKS, SUITS, SUIT_SYM, SUIT_NAME, DEFAULTS, newDeck, shuffle, rankOf, suitOf, manilhaOf, power,
+  const api = { RANKS, SUITS, SUIT_SYM, SUIT_NAME, MANILHAS, MANILHA_NAME, ZAP, FODINHA, DECK_SIZE, isSpecial, cancelled, DEFAULTS, newDeck, shuffle, rankOf, suitOf, power,
     trickWinner, createGame, startRound, bid, play, closeTrick, viewFor, botAction, apply, alive, maxFor, forbiddenBid, nextAlive };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Fodinha = api;

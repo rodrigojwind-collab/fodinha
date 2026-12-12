@@ -32,7 +32,8 @@ input,select{min-height:44px;font-size:16px;padding:0 12px;border-radius:12px;bo
 .form{display:grid;gap:12px;margin-top:20px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row>input{flex:1 1 160px}
-.or{color:var(--mut);font-size:14px;margin:4px 0}
+.or{color:var(--mut);font-size:14px;margin:8px 0 0}
+.pick{display:flex;align-items:center;gap:8px;flex:1 1 140px}.pick select{flex:1}
 @media(max-width:760px){.hero{grid-template-columns:1fr;gap:8px}.fan{height:220px;order:-1}.fan .card{width:96px;height:138px;font-size:22px}}
 /* Cartas */
 .card{width:64px;height:92px;border-radius:9px;background:var(--card);color:var(--blk);box-shadow:0 3px 0 rgba(0,0,0,.25),0 6px 14px rgba(0,0,0,.3);display:grid;place-items:center;position:relative;font-weight:800;font-size:18px;flex:none;user-select:none}
@@ -48,7 +49,7 @@ input,select{min-height:44px;font-size:16px;padding:0 12px;border-radius:12px;bo
 /* Lobby */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:rgba(0,0,0,.2)}
 .top .brand{font-size:26px;color:var(--acc)}
-.code{font-family:'Alfa Slab One',serif;font-size:44px;letter-spacing:.08em;color:var(--acc)}
+.code{font-family:'Alfa Slab One',serif;font-size:clamp(28px,6vw,44px);color:var(--acc);overflow-wrap:anywhere}
 .panel{background:rgba(0,0,0,.22);border-radius:18px;padding:18px}
 .lobby{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:16px}
 @media(max-width:760px){.lobby{grid-template-columns:1fr}}
@@ -75,7 +76,9 @@ input,select{min-height:44px;font-size:16px;padding:0 12px;border-radius:12px;bo
 .dealer{background:var(--acc);color:#2a1a00;border-radius:99px;font-size:11px;padding:0 6px;font-weight:800}
 .center{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;margin:22px 0;padding:18px;border-radius:24px;border:2px dashed rgba(255,255,255,.18);min-height:180px}
 .vira{text-align:center;font-size:13px;color:var(--mut)}
-.vira b{display:block;color:var(--acc);font-size:15px;margin-top:6px}
+.legend{display:grid;grid-template-columns:repeat(5,auto);gap:4px;margin-top:6px}.legend .card{margin:0 auto}.legend small{display:block;font-size:11px;line-height:1.2;margin-top:2px}.legend div:nth-child(5) small{color:var(--acc)}
+.trick figure.x .card{opacity:.35;filter:grayscale(1)}
+@media(max-width:600px){.center{grid-template-columns:1fr}}
 .trick{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
 .trick figure{margin:0;text-align:center;font-size:13px;color:var(--mut)}
 .trick figure.win .card{transform:translateY(-8px);box-shadow:0 0 0 4px var(--acc),0 10px 18px rgba(0,0,0,.4)}
@@ -115,10 +118,16 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
       <p>Crie uma sala, mande o link pra galera e joguem direto no navegador. Sem cadastro.</p>
       <form class="form" id="homeform">
         <input id="name" maxlength="16" placeholder="Seu nome" autocomplete="nickname" required>
-        <button type="button" id="create">Criar sala</button>
-        <div class="or">ou entre numa sala</div>
+        <div class="or">Criar uma sala</div>
+        <input id="roomname" maxlength="24" placeholder="Nome da sala (ex: Fodinha do Rodrigo)">
         <div class="row">
-          <input id="joincode" maxlength="5" placeholder="Código (ex: KXT4P)" autocapitalize="characters">
+          <label class="pick">Jogadores <select id="c-players"></select></label>
+          <label class="pick">Vidas <select id="c-lives"></select></label>
+        </div>
+        <button type="button" id="create">Criar sala</button>
+        <div class="or">ou entre numa sala que já existe</div>
+        <div class="row">
+          <input id="joincode" maxlength="24" placeholder="Nome da sala">
           <button type="button" class="sec" id="join">Entrar</button>
         </div>
         <div class="status" id="homestatus"></div>
@@ -132,7 +141,7 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
   <div class="wrap">
     <div class="lobby">
       <div class="panel">
-        <div class="status">Código da sala</div>
+        <div class="status">Sala</div>
         <div class="code" id="lcode"></div>
         <div class="row"><button id="copylink" class="sec">Copiar link do convite</button><span class="status" id="linktext"></span></div>
         <h2 style="font-size:22px;margin-top:18px">Na mesa</h2>
@@ -146,17 +155,17 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
       <div class="panel">
         <h2 style="font-size:22px">Regras da mesa</h2>
         <div class="opts" id="opts">
-          <label>Vidas iniciais <select id="o-lives"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>10</option></select></label>
-          <label>Máximo de cartas <select id="o-max"><option value="0">Até acabar o baralho</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option></select></label>
+          <p class="status" id="optsinfo" style="margin:0"></p>
           <label>Rodada de 1 carta na testa <input type="checkbox" id="o-blind" checked></label>
           <label>Último não pode fechar a soma <input type="checkbox" id="o-restrict" checked></label>
         </div>
         <ul class="rules">
-          <li>Baralho de 40 cartas: 4 5 6 7 Q J K A 2 3.</li>
-          <li>Manilha é a carta seguinte à vira. Entre manilhas: ♦ &lt; ♠ &lt; ♥ &lt; ♣.</li>
-          <li>Cartas iguais se anulam; leva a próxima mais alta.</li>
+          <li>Baralho de 28 cartas: J Q K A 2 3, mais as manilhas.</li>
+          <li>Manilhas, da mais fraca pra mais forte: 7 de ouros, Espadilha (A de espadas), 7 de copas e Zap (4 de paus).</li>
+          <li>Fodinha (4 de ouros) é a carta mais fraca, mas mata o Zap.</li>
+          <li>Cartas iguais se anulam em pares: a 1ª e a 2ª saem, uma 3ª igual vale.</li>
+          <li>1ª rodada com 1 carta na testa. Depois sobe 1 carta por rodada até o máximo e desce.</li>
           <li>Perde 1 vida por vaza de diferença entre o pedido e o feito.</li>
-          <li>Não precisa seguir naipe.</li>
         </ul>
       </div>
     </div>
@@ -170,7 +179,7 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
       <div>
         <div class="seats" id="seats"></div>
         <div class="center">
-          <div class="vira"><div>Vira</div><div id="vira"></div><b id="mani"></b></div>
+          <div class="vira"><div>Manilhas</div><div id="vira" class="legend"></div></div>
           <div><div class="trick" id="trick"></div><div class="msg" id="tmsg"></div></div>
         </div>
         <div class="me">
@@ -205,6 +214,9 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 let myKey = store.get('fod-key');
 if (!myKey) { myKey = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('fod-key', myKey); }
 $('name').value = store.get('fod-name') || '';
+$('c-players').innerHTML = [2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${n === 4 ? 'selected' : ''}>${n}</option>`).join('');
+$('c-lives').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`).join('');
+const slug = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
 
 // Servidor de sinalização (padrão: nuvem gratuita do PeerJS). ?ps=host:porta para testes locais.
 const qs = new URLSearchParams(location.search);
@@ -221,7 +233,7 @@ function cardHTML(c, extra = '') {
   const r = F.rankOf(c), s = F.suitOf(c), red = s === 'o' || s === 'c';
   return `<div class="card ${red ? 'r' : ''} ${extra}" data-c="${esc(c)}" aria-label="${esc(r)} de ${F.SUIT_NAME[s]}"><span class="c">${esc(r)}<i>${F.SUIT_SYM[s]}</i></span><span class="b">${F.SUIT_SYM[s]}</span></div>`;
 }
-$('fan').innerHTML = ['3p', '2c', 'Ae', 'Ko', '7p'].map((c, i) => cardHTML(c).replace('class="card', `style="transform:translateX(-50%) rotate(${(i - 2) * 14}deg)" class="card`)).join('');
+$('fan').innerHTML = ['4o', '7o', 'Ae', '7c', '4p'].map((c, i) => cardHTML(c).replace('class="card', `style="transform:translateX(-50%) rotate(${(i - 2) * 14}deg)" class="card`)).join('');
 
 function inviteLink(c) { return location.protocol.startsWith('http') ? location.origin + location.pathname + '#' + c : ''; }
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hide'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hide'), 3200); }
@@ -232,22 +244,23 @@ function setNet(t) { $('netstatus').textContent = t; $('netstatus2').textContent
 // O host guarda a verdade e manda a cada jogador só o que ele pode ver.
 let isHost = false, code = '', myId = null, peer = null, hostConn = null;
 let view = null; // o que eu vejo (vem do host)
-const H = { seats: [], conns: {}, game: null, chat: [], opts: {}, timer: null };
+const H = { seats: [], conns: {}, game: null, chat: [], opts: {}, timer: null, cap: 4, lives: 5, roomName: '' };
 
-function genCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 5 }, () => a[Math.floor(Math.random() * a.length)]).join(''); }
 function myName() { const n = $('name').value.trim().slice(0, 16); if (n) store.set('fod-name', n); return n; }
 
 // ---------- Host ----------
 function hostCreate() {
   const name = myName(); if (!name) { $('name').focus(); toast('Digite seu nome'); return; }
-  code = genCode(); isHost = true; myId = 'h';
+  const rn = $('roomname').value.trim().slice(0, 24);
+  code = slug(rn); if (code.length < 3) { $('roomname').focus(); toast('Dê um nome pra sala (pelo menos 3 letras)'); return; }
+  H.roomName = rn; H.cap = +$('c-players').value; H.lives = +$('c-lives').value; isHost = true; myId = 'h';
   H.seats = [{ id: 'h', key: myKey, name, bot: false, on: true }];
   $('homestatus').textContent = 'Abrindo sala…';
   peer = new Peer(PREFIX + code, peerOpts());
   peer.on('open', () => { location.hash = code; setNet('Sala aberta'); hostBroadcast(); show('lobby'); });
   peer.on('connection', (c) => hostAccept(c));
   peer.on('error', (e) => {
-    if (e.type === 'unavailable-id') { peer.destroy(); hostCreate(); return; }
+    if (e.type === 'unavailable-id') { peer.destroy(); peer = null; isHost = false; $('homestatus').textContent = 'Já existe uma sala aberta com esse nome. Escolha outro nome ou entre nela.'; return; }
     if (!view) { $('homestatus').textContent = 'Sem conexão com o servidor. Dá pra jogar só contra robôs.'; offlineStart(); }
     else setNet('Problema de conexão: ' + e.type);
   });
@@ -263,7 +276,7 @@ function hostAccept(conn) {
       let seat = H.seats.find((s) => s.key === m.key && !s.bot);
       if (!seat) {
         if (H.game) { conn.send({ t: 'err', msg: 'A partida já começou.' }); setTimeout(() => conn.close(), 500); return; }
-        if (H.seats.length >= 10) { conn.send({ t: 'err', msg: 'Mesa cheia.' }); return; }
+        if (H.seats.length >= H.cap) { conn.send({ t: 'err', msg: `Mesa cheia (${H.cap} jogadores).` }); setTimeout(() => conn.close(), 500); return; }
         seat = { id: 'p' + Math.random().toString(36).slice(2, 8), key: m.key, name, bot: false };
         H.seats.push(seat);
         addChat(null, `${name} entrou.`);
@@ -284,9 +297,9 @@ function hostAccept(conn) {
 }
 function addChat(who, text) { H.chat.push({ who, text }); if (H.chat.length > 40) H.chat.shift(); }
 
-function readOpts() { return { lives: +$('o-lives').value, maxCards: +$('o-max').value, blindOne: $('o-blind').checked, dealerRestrict: $('o-restrict').checked }; }
+function readOpts() { return { lives: H.lives, maxCards: 0, blindOne: $('o-blind').checked, dealerRestrict: $('o-restrict').checked }; }
 function hostStart() {
-  if (H.seats.length < 2) { toast('Precisa de pelo menos 2 jogadores'); return; }
+  if (H.seats.length < H.cap) { toast(`Faltam ${H.cap - H.seats.length} jogador(es). Espere ou adicione robôs.`); return; }
   H.game = F.createGame(H.seats.map((s) => ({ id: s.id, name: s.name, bot: s.bot })), readOpts());
   F.startRound(H.game);
   addChat(null, H.game.log.at(-1));
@@ -332,7 +345,7 @@ function hostNextRound() { const g = H.game; if (g && g.phase === 'roundEnd') { 
 function hostNewGame() { clearTimeout(H.timer); H.game = null; H.seats = H.seats.filter((s) => s.bot || s.on); addChat(null, 'Nova partida! Voltando para a sala.'); hostBroadcast(); }
 
 function hostBroadcast() {
-  const base = { code, opts: readOpts(), seats: H.seats.map((s) => ({ id: s.id, name: s.name, bot: s.bot, on: s.bot || s.id === 'h' || !!s.on })), chat: H.chat.slice(-30) };
+  const base = { code, roomName: H.roomName, cap: H.cap, opts: readOpts(), seats: H.seats.map((s) => ({ id: s.id, name: s.name, bot: s.bot, on: s.bot || s.id === 'h' || !!s.on })), chat: H.chat.slice(-30) };
   for (const s of H.seats) {
     const v = Object.assign({}, base, { me: s.id, game: H.game ? F.viewFor(H.game, s.id) : null });
     if (s.id === myId) receive(v);
@@ -343,14 +356,14 @@ function hostBroadcast() {
 // ---------- Convidado ----------
 function guestJoin(c) {
   const name = myName(); if (!name) { $('name').focus(); toast('Digite seu nome'); return; }
-  c = (c || '').trim().toUpperCase(); if (c.length !== 5) { toast('Código tem 5 letras'); return; }
+  c = slug(c); if (c.length < 3) { $('joincode').focus(); toast('Digite o nome da sala'); return; }
   code = c; isHost = false;
   $('homestatus').textContent = 'Conectando na sala ' + code + '…';
   if (peer) peer.destroy();
   peer = new Peer(peerOpts());
   peer.on('open', () => connectHost());
   peer.on('error', (e) => {
-    if (e.type === 'peer-unavailable') { $('homestatus').textContent = 'Sala não encontrada. Confira o código (o dono da sala precisa estar com a página aberta).'; setNet('Sala fechada'); }
+    if (e.type === 'peer-unavailable') { $('homestatus').textContent = 'Sala não encontrada. Confira o nome (quem criou a sala precisa estar com a página aberta).'; setNet('Sala fechada'); }
     else { $('homestatus').textContent = 'Erro de conexão: ' + e.type; setNet('Erro: ' + e.type); }
   });
   peer.on('disconnected', () => setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500));
@@ -373,21 +386,23 @@ function receive(v) {
 }
 
 function renderLobby(v) {
-  $('lcode').textContent = v.code;
+  $('lcode').textContent = v.roomName || v.code;
   const link = inviteLink(v.code);
   $('linktext').textContent = link ? link.replace(/^https?:\/\//, '') : 'Mande o código pros amigos';
   $('plist').innerHTML = v.seats.map((s) => `<li><span>${esc(s.name)}${s.id === v.me ? ' (você)' : ''}</span>${s.id === 'h' ? '<span class="tag">dono</span>' : ''}${s.bot ? '<span class="tag">robô</span>' : ''}${!s.on ? '<span class="tag">offline</span>' : ''}${isHost && s.id !== 'h' ? `<button class="sec" data-kick="${esc(s.id)}" aria-label="Tirar">✕</button>` : ''}</li>`).join('');
   $('hostbtns').classList.toggle('hide', !isHost);
-  $('waithost').textContent = isHost ? (v.seats.length < 2 ? 'Mande o link pros amigos ou adicione robôs.' : '') : 'Esperando o dono da sala começar…';
+  const full = v.seats.length >= v.cap, maxC = Math.floor(F.DECK_SIZE / v.cap);
+  $('waithost').textContent = `${v.seats.length} de ${v.cap} jogadores. ` + (isHost ? (full ? 'Mesa completa, pode começar!' : 'Mande o link pros amigos ou complete com robôs.') : 'Esperando o dono da sala começar…');
+  $('optsinfo').textContent = `${v.cap} jogadores · ${v.opts.lives} vida${v.opts.lives > 1 ? 's' : ''} · até ${maxC} carta${maxC > 1 ? 's' : ''} por rodada`;
   for (const el of $('opts').querySelectorAll('select,input')) el.disabled = !isHost;
-  if (!isHost) { $('o-lives').value = v.opts.lives; $('o-max').value = v.opts.maxCards; $('o-blind').checked = v.opts.blindOne; $('o-restrict').checked = v.opts.dealerRestrict; }
-  $('start').disabled = v.seats.length < 2;
+  if (!isHost) { $('o-blind').checked = v.opts.blindOne; $('o-restrict').checked = v.opts.dealerRestrict; }
+  $('start').disabled = !full; $('addbot').disabled = full;
 }
 
 const nameOf = (id) => view.seats.find((s) => s.id === id)?.name || '?';
 function renderGame(v) {
   const g = v.game, me = v.me;
-  $('ginfo').textContent = `Sala ${v.code} · Rodada ${g.round} · ${g.cards} carta${g.cards > 1 ? 's' : ''}`;
+  $('ginfo').textContent = `${v.roomName || v.code} · Rodada ${g.round} · ${g.cards} carta${g.cards > 1 ? 's' : ''}`;
   // assentos (todos menos eu, a partir de quem está depois de mim)
   const ids = g.players.map((p) => p.id), i0 = ids.indexOf(me);
   const order = ids.slice(i0 + 1).concat(ids.slice(0, Math.max(i0, 0))).filter((id) => id !== me);
@@ -403,11 +418,11 @@ function renderGame(v) {
     return `<div class="seat ${g.turn === id ? 'turn' : ''} ${p.lives <= 0 ? 'dead' : ''}"><div class="nm">${esc(p.name)}${g.dealer === id ? '<span class="dealer">D</span>' : ''}${st && !st.on ? '<span class="tag">offline</span>' : ''}</div><div class="lv">${si.lv}</div><div class="bt">${si.bt}</div><div class="mini">${mini}</div></div>`;
   }).join('');
   // centro
-  $('vira').innerHTML = cardHTML(g.vira);
-  $('mani').textContent = 'Manilha: ' + g.manilha;
+  if (!$('vira').childElementCount) $('vira').innerHTML = F.MANILHAS.concat([F.FODINHA]).map((c) => `<div title="${F.MANILHA_NAME[c]}">${cardHTML(c, 'sm')}<small>${['7♦', 'Espadilha', '7♥', 'Zap', 'Fodinha'][F.MANILHAS.concat([F.FODINHA]).indexOf(c)]}</small></div>`).join('');
   const shown = g.trick.length ? g.trick : (g.phase === 'roundEnd' || g.phase === 'over') ? (g.lastTrick?.cards || []) : [];
-  const win = g.trick.length ? (g.phase === 'trick' ? F.trickWinner(g.trick, g.manilha) : null) : g.lastTrick?.winner;
-  $('trick').innerHTML = shown.map((t) => `<figure class="${t.pid === win && (g.phase === 'trick' || !g.trick.length) ? 'win' : ''}">${cardHTML(t.card, F.rankOf(t.card) === g.manilha ? 'mani' : '')}<figcaption>${esc(P[t.pid].name)}</figcaption></figure>`).join('');
+  const win = g.trick.length ? (g.phase === 'trick' ? F.trickWinner(g.trick) : null) : g.lastTrick?.winner;
+  const gone = F.cancelled(shown);
+  $('trick').innerHTML = shown.map((t, i) => `<figure class="${gone.has(i) ? 'x' : ''} ${t.pid === win && (g.phase === 'trick' || !g.trick.length) ? 'win' : ''}">${cardHTML(t.card, F.isSpecial(t.card) ? 'mani' : '')}<figcaption>${esc(P[t.pid].name)}${gone.has(i) ? ' · anulou' : ''}</figcaption></figure>`).join('');
   let msg = '';
   const myTurn = g.turn === me;
   if (g.phase === 'bid') msg = myTurn ? 'Sua vez de pedir quantas vai fazer' : `${nameOf(g.turn)} está pedindo…`;
@@ -424,7 +439,7 @@ function renderGame(v) {
   const canPlay = g.phase === 'play' && myTurn;
   if (mp && mp.lives > 0) {
     if (v.game.blind) $('hand').innerHTML = cardHTML(null) + '<div class="status" style="align-self:center;max-width:22ch">Rodada de 1 carta: você vê a dos outros, não a sua.</div>';
-    else $('hand').innerHTML = (hand || []).slice().sort((a, b) => F.power(a, g.manilha) - F.power(b, g.manilha)).map((c) => cardHTML(c, (canPlay ? 'play ' : '') + (F.rankOf(c) === g.manilha ? 'mani' : '')).replace('<div', canPlay ? '<div tabindex="0" role="button"' : '<div')).join('');
+    else $('hand').innerHTML = (hand || []).slice().sort((a, b) => F.power(a) - F.power(b)).map((c) => cardHTML(c, (canPlay ? 'play ' : '') + (F.isSpecial(c) ? 'mani' : '')).replace('<div', canPlay ? '<div tabindex="0" role="button"' : '<div')).join('');
     if (canPlay && v.game.blind) $('hand').innerHTML = `<button id="playblind">Jogar minha carta</button>`;
   } else $('hand').innerHTML = '';
   $('bids').innerHTML = g.phase === 'bid' && myTurn ? Array.from({ length: g.cards + 1 }, (_, n) => `<button data-bid="${n}" ${v.game.forbidden === n ? 'disabled title="O último não pode fechar a soma"' : ''}>${n}</button>`).join('') : '';
@@ -466,7 +481,7 @@ $('create').addEventListener('click', hostCreate);
 $('join').addEventListener('click', () => guestJoin($('joincode').value));
 $('joincode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); guestJoin($('joincode').value); } });
 $('addbot').addEventListener('click', () => {
-  if (H.seats.length >= 10) return;
+  if (H.seats.length >= H.cap) return;
   const names = ['Zé Robô', 'Dona Bina', 'Tio Byte', 'Chip', 'Robervaldo', 'Bitinha', 'Neurônio', 'Pixel', 'Sr. Silício'];
   const used = new Set(H.seats.map((s) => s.name));
   H.seats.push({ id: 'b' + Math.random().toString(36).slice(2, 7), name: names.find((n) => !used.has(n)) || 'Robô', bot: true });
@@ -481,7 +496,7 @@ $('start').addEventListener('click', hostStart);
 $('opts').addEventListener('change', () => { if (isHost) hostBroadcast(); });
 $('copylink').addEventListener('click', async () => {
   const link = inviteLink(code);
-  const txt = link ? `Bora jogar Fodinha? Entra na sala ${code}: ${link}` : `Bora jogar Fodinha? Código da sala: ${code}`;
+  const txt = link ? `Bora jogar Fodinha? Entra na sala ${H.roomName || code}: ${link}` : `Bora jogar Fodinha? Nome da sala: ${H.roomName || code}`;
   try { await navigator.clipboard.writeText(txt); toast('Convite copiado! Manda no grupo.'); } catch { toast(txt); }
 });
 $('bids').addEventListener('click', (e) => { const b = e.target.closest('[data-bid]'); if (b) send({ type: 'bid', n: +b.dataset.bid }); });
@@ -503,9 +518,9 @@ $('chatform').addEventListener('submit', (e) => {
 window.addEventListener('beforeunload', (e) => { if (isHost && H.seats.some((s) => !s.bot && s.id !== 'h')) { e.preventDefault(); e.returnValue = ''; } });
 
 // Link de convite: #CODIGO
-const h = location.hash.replace('#', '').toUpperCase();
+const h = location.hash.replace('#', '').toLowerCase();
 var invited = false;
-if (/^[A-Z0-9]{5}$/.test(h)) { $('joincode').value = h; $('create').classList.add('sec'); $('join').classList.remove('sec'); $('homestatus').textContent = 'Você foi convidado para a sala ' + h + '. Digite seu nome e clique em Entrar.'; invited = true; }
+if (/^[a-z0-9-]{3,24}$/.test(h)) { $('joincode').value = h; $('create').classList.add('sec'); $('join').classList.remove('sec'); $('homestatus').textContent = 'Você foi convidado para a sala "' + h + '". Digite seu nome e clique em Entrar.'; invited = true; }
 }
 </script>
 </body>
