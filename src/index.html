@@ -113,7 +113,13 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
 .install div{flex:1 1 200px;font-size:14px}.install b{display:block;font-size:15px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a0d12;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:9}
 .status{font-size:14px;color:var(--mut)}
-#chatform{display:flex;gap:8px}#chatform input{flex:1}
+#voice{position:fixed;right:16px;bottom:16px;z-index:8;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#mic{min-height:56px;border-radius:99px;padding:0 22px;box-shadow:0 6px 18px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center}
+#mic svg{width:22px;height:22px;flex:none}
+#mic.live{background:#e0344a;color:#fff;animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(224,52,74,.6)}50%{box-shadow:0 0 0 12px rgba(224,52,74,0)}}
+.tag.talk{background:#e0344a;color:#fff}
+body{padding-bottom:84px}
 .rules{font-size:14px;color:var(--mut)}.rules li{margin:2px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -206,7 +212,6 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
       <div class="side">
         <div class="panel"><h2>Placar</h2><table id="score"></table></div>
         <div class="panel"><h2>Mesa</h2><div id="log"></div>
-          <form id="chatform"><input id="chatin" maxlength="120" placeholder="Mandar mensagem"><button class="sec">Enviar</button></form>
         </div>
       </div>
     </div>
@@ -214,6 +219,10 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
 </section>
 
 <dialog id="dlg"><h2 id="dlgt"></h2><div id="dlgb"></div><div class="row" style="margin-top:16px;justify-content:flex-end" id="dlga"></div></dialog>
+<div id="voice" class="hide">
+  <button class="sec hide" id="unmute">Ativar som da sala</button>
+  <button id="mic" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg><span id="miclbl">Falar com a sala</span></button>
+</div>
 <div class="toast hide" id="toast"></div>
 
 <script src="peerjs.min.js"></script>
@@ -281,8 +290,10 @@ function hostCreate() {
 function openHostPeer(migrating, tries = 0) {
   isHost = true;
   if (peer) try { peer.destroy(); } catch {}
+  V.out = {};
   peer = new Peer(PREFIX + code, peerOpts());
-  peer.on('open', () => { location.hash = code; setNet('Sala aberta'); if (!migrating) show('lobby'); hostTick(); });
+  peer.on('open', () => { const me = H.seats.find((x) => x.id === myId); if (me) me.peerId = peer.id; location.hash = code; setNet('Sala aberta'); if (!migrating) show('lobby'); hostTick(); });
+  setupVoice(peer);
   peer.on('connection', (c) => hostAccept(c));
   peer.on('error', (e) => {
     if (e.type === 'unavailable-id') {
@@ -313,12 +324,13 @@ function hostAccept(conn) {
         addChat(null, seat.bot ? `${seat.name} voltou e assumiu o lugar do robô.` : `${seat.name} voltou.`);
         seat.bot = false;
       }
-      seat.on = true; H.conns[seat.id] = conn; conn.pid = seat.id;
+      seat.on = true; seat.peerId = conn.peer; H.conns[seat.id] = conn; conn.pid = seat.id;
       hostTick();
     } else if (!conn.pid) return;
     else if (m.t === 'act') hostAct(conn.pid, m.a);
     else if (m.t === 'chat') { const s = H.seats.find((x) => x.id === conn.pid); addChat(s?.name, String(m.text || '').slice(0, 120)); hostBroadcast(); }
     else if (m.t === 'vote') hostVote(conn.pid, !!m.yes);
+    else if (m.t === 'mic') { const s = H.seats.find((x) => x.id === conn.pid); if (s) { s.mic = !!m.on; hostBroadcast(); } }
     else if (m.t === 'leave') { const s = H.seats.find((x) => x.id === conn.pid); delete H.conns[conn.pid]; conn.pid = null; if (s) seatLeft(s, true); setTimeout(() => conn.close(), 300); }
   });
   conn.on('close', () => {
@@ -472,6 +484,7 @@ function closeRoom(msg, myMsg) {
   setTimeout(() => goHome(myMsg || msg), 500);
 }
 function goHome(msg) {
+  micOff(); for (const id in V.audios) dropAudio(id);
   isHost = false; hostConn = null; view = null; lastSeen.phase = ''; lastSeen.round = 0;
   Object.assign(H, { seats: [], conns: {}, game: null, chat: [], rematch: null });
   if (peer) { const p = peer; peer = null; try { p.destroy(); } catch {} }
@@ -482,7 +495,7 @@ function goHome(msg) {
 
 function hostBroadcast() {
   const r = H.rematch;
-  const base = { code, roomName: H.roomName, cap: H.cap, hostId: H.hostId = myId, opts: readOpts(), seats: H.seats.map((s) => ({ id: s.id, name: s.name, bot: s.bot, human: !!s.human, on: s.bot || s.id === myId || !!s.on })), chat: H.chat.slice(-30), rematch: r ? { left: Math.max(0, r.until - Date.now()), ans: r.ans } : null };
+  const base = { code, roomName: H.roomName, cap: H.cap, hostId: H.hostId = myId, opts: readOpts(), seats: H.seats.map((s) => ({ id: s.id, name: s.name, bot: s.bot, human: !!s.human, on: s.bot || s.id === myId || !!s.on, peerId: !s.bot && (s.on || s.id === myId) ? s.peerId : null, mic: !s.bot && !!s.mic && (s.on || s.id === myId) })), chat: H.chat.slice(-30), rematch: r ? { left: Math.max(0, r.until - Date.now()), ans: r.ans } : null };
   for (const s of H.seats) {
     const v = Object.assign({}, base, { me: s.id, game: H.game ? F.viewFor(H.game, s.id) : null });
     if (s.id === myId) receive(v);
@@ -500,6 +513,7 @@ function guestJoin(c) {
   if (peer) peer.destroy();
   const me = new Peer(peerOpts()); peer = me;
   me.on('open', () => connectHost());
+  setupVoice(me);
   me.on('error', (e) => {
     if (peer !== me || isHost) return;
     if (e.type === 'peer-unavailable') {
@@ -535,6 +549,8 @@ function vote(yes) { if (isHost) hostVote(myId, yes); else if (hostConn?.open) h
 const lastSeen = { round: 0, phase: '' };
 function receive(v) {
   view = v; myId = v.me;
+  $('voice').classList.toggle('hide', !location.protocol.startsWith('http') || !navigator.mediaDevices?.getUserMedia);
+  syncCalls();
   if (!v.game) { renderLobby(v); show('lobby'); closeDlg(); return; }
   renderGame(v); show('game');
 }
@@ -543,7 +559,7 @@ function renderLobby(v) {
   $('lcode').textContent = v.roomName || v.code;
   const link = inviteLink(v.code);
   $('linktext').textContent = link ? link.replace(/^https?:\/\//, '') : 'Mande o código pros amigos';
-  $('plist').innerHTML = v.seats.map((s) => `<li><span>${esc(s.name)}${s.id === v.me ? ' (você)' : ''}</span>${s.id === v.hostId ? '<span class="tag">dono</span>' : ''}${s.bot ? '<span class="tag">robô</span>' : ''}${!s.on ? '<span class="tag">offline</span>' : ''}${isHost && s.id !== v.me ? `<button class="sec" data-kick="${esc(s.id)}" aria-label="Tirar">✕</button>` : ''}</li>`).join('');
+  $('plist').innerHTML = v.seats.map((s) => `<li><span>${esc(s.name)}${s.id === v.me ? ' (você)' : ''}</span>${s.id === v.hostId ? '<span class="tag">dono</span>' : ''}${s.bot ? '<span class="tag">robô</span>' : ''}${!s.on ? '<span class="tag">offline</span>' : ''}${s.mic ? '<span class="tag talk">falando</span>' : ''}${isHost && s.id !== v.me ? `<button class="sec" data-kick="${esc(s.id)}" aria-label="Tirar">✕</button>` : ''}</li>`).join('');
   $('hostbtns').classList.toggle('hide', !isHost);
   const full = v.seats.length >= v.cap, maxC = Math.floor(F.DECK_SIZE / v.cap);
   $('waithost').textContent = `${v.seats.length} de ${v.cap} jogadores. ` + (isHost ? (full ? 'Mesa completa, pode começar!' : 'Mande o link pros amigos ou complete com robôs.') : 'Esperando o dono da sala começar…');
@@ -570,7 +586,7 @@ function renderGame(v) {
     const p = P[id], si = seatInfo(id), st = view.seats.find((s) => s.id === id);
     const h = g.hands[id], n = g.handCounts[id] || 0;
     const mini = p.lives > 0 ? (h ? h.map((c) => cardHTML(c, 'sm')).join('') : Array.from({ length: Math.min(n, 8) }, () => cardHTML(null, 'sm')).join('')) : '';
-    return `<div class="seat ${g.turn === id ? 'turn' : ''} ${p.lives <= 0 ? 'dead' : ''}"><div class="nm">${esc(p.name)}${g.dealer === id ? '<span class="dealer">D</span>' : ''}${st && !st.on ? '<span class="tag">offline</span>' : ''}</div><div class="lv">${si.lv}</div><div class="bt">${si.bt}</div><div class="mini">${mini}</div></div>`;
+    return `<div class="seat ${g.turn === id ? 'turn' : ''} ${p.lives <= 0 ? 'dead' : ''}"><div class="nm">${esc(p.name)}${g.dealer === id ? '<span class="dealer">D</span>' : ''}${st && !st.on ? '<span class="tag">offline</span>' : ''}${st?.mic ? '<span class="tag talk">falando</span>' : ''}</div><div class="lv">${si.lv}</div><div class="bt">${si.bt}</div><div class="mini">${mini}</div></div>`;
   }).join('');
   // centro
   if (!$('vira').childElementCount) $('vira').innerHTML = F.MANILHAS.concat([F.FODINHA]).map((c) => `<div title="${F.MANILHA_NAME[c]}">${cardHTML(c, 'sm')}<small>${['7♦', 'Espadilha', '7♥', 'Zap', 'Fodinha'][F.MANILHAS.concat([F.FODINHA]).indexOf(c)]}</small></div>`).join('');
@@ -680,12 +696,56 @@ $('dlga').addEventListener('click', (e) => {
   else if (e.target.id === 'leaveok') { closeDlg(); leaveRoom(); }
   else if (e.target.id === 'dlgclose') closeDlg();
 });
-$('chatform').addEventListener('submit', (e) => {
-  e.preventDefault(); const t = $('chatin').value.trim(); if (!t) return; $('chatin').value = '';
-  if (isHost) { addChat(H.seats.find((s) => s.id === myId)?.name, t.slice(0, 120)); hostBroadcast(); } else if (hostConn?.open) hostConn.send({ t: 'chat', text: t });
-});
+$('mic').addEventListener('click', () => (V.stream ? micOff() : micOn()));
+$('unmute').addEventListener('click', () => { for (const a of Object.values(V.audios)) a.play().catch(() => {}); $('unmute').classList.add('hide'); });
 window.addEventListener('beforeunload', (e) => { if (isHost && H.seats.some((s) => !s.bot && s.id !== myId)) { e.preventDefault(); e.returnValue = ''; } });
 for (const b of document.querySelectorAll('.leave')) b.addEventListener('click', () => dlg('Sair da sala?', H.game || view?.game ? '<p>Um robô vai jogar no seu lugar até o fim da partida.</p>' : '<p>Você volta pra tela inicial.</p>', '<button id="leaveok">Sair</button><button class="sec" id="dlgclose">Ficar</button>'));
+
+// ---------- Voz: quem abre o microfone liga pra todo mundo da sala ----------
+const V = { stream: null, out: {}, audios: {} };
+function setupVoice(p) {
+  p.on('call', (call) => {
+    call.answer();
+    call.on('stream', (st) => playRemote(call.peer, st));
+    call.on('close', () => dropAudio(call.peer));
+  });
+}
+function playRemote(pid, st) {
+  let a = V.audios[pid];
+  if (!a) { a = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); document.body.appendChild(a); V.audios[pid] = a; }
+  a.srcObject = st;
+  a.play().catch(() => $('unmute').classList.remove('hide'));
+}
+function dropAudio(pid) { const a = V.audios[pid]; if (a) { a.srcObject = null; a.remove(); delete V.audios[pid]; } }
+async function micOn() {
+  try {
+    V.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) { toast('Não deu pra abrir o microfone. Libere o acesso ao microfone no navegador.'); return; }
+  setMicUI(); tellMic(true); syncCalls();
+}
+function micOff() {
+  if (!V.stream) return;
+  for (const c of Object.values(V.out)) try { c.close(); } catch {}
+  V.out = {}; for (const t of V.stream.getTracks()) t.stop(); V.stream = null;
+  setMicUI(); tellMic(false);
+}
+function setMicUI() { const on = !!V.stream; $('mic').classList.toggle('live', on); $('mic').setAttribute('aria-pressed', on); $('miclbl').textContent = on ? 'Microfone aberto · toque pra fechar' : 'Falar com a sala'; }
+function tellMic(on) {
+  if (isHost) { const s = H.seats.find((x) => x.id === myId); if (s) { s.mic = on; hostBroadcast(); } }
+  else if (hostConn?.open) try { hostConn.send({ t: 'mic', on }); } catch {}
+}
+// Mantém uma ligação aberta (só de ida) pra cada pessoa da sala enquanto o microfone estiver aberto.
+function syncCalls() {
+  if (!V.stream || !peer || !view) return;
+  const want = new Set(view.seats.filter((s) => s.id !== view.me && !s.bot && s.peerId).map((s) => s.peerId));
+  for (const [pid, c] of Object.entries(V.out)) if (!want.has(pid)) { try { c.close(); } catch {} delete V.out[pid]; }
+  for (const pid of want) if (!V.out[pid]) {
+    const c = peer.call(pid, V.stream); if (!c) continue;
+    V.out[pid] = c;
+    c.on('close', () => { if (V.out[pid] === c) delete V.out[pid]; });
+    c.on('error', () => { if (V.out[pid] === c) delete V.out[pid]; });
+  }
+}
 
 // ---------- App instalável ----------
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
