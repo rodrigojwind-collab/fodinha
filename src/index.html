@@ -101,6 +101,7 @@ th{color:var(--mut);font-weight:700}td:first-child,th:first-child{text-align:lef
 dialog{border:0;border-radius:20px;background:#0b3a26;color:var(--ink);max-width:min(560px,92vw);padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
+.votes{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a0d12;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:9}
 .status{font-size:14px;color:var(--mut)}
 #chatform{display:flex;gap:8px}#chatform input{flex:1}
@@ -137,7 +138,7 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
 </section>
 
 <section id="lobby" class="hide">
-  <div class="top"><span class="brand">Fodinha</span><span class="status" id="netstatus"></span></div>
+  <div class="top"><span class="brand">Fodinha</span><span class="status" id="netstatus"></span><button class="sec leave">Sair da sala</button></div>
   <div class="wrap">
     <div class="lobby">
       <div class="panel">
@@ -173,7 +174,7 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
 </section>
 
 <section id="game" class="hide">
-  <div class="top"><span class="brand">Fodinha</span><span class="status" id="ginfo"></span><span class="status" id="netstatus2"></span></div>
+  <div class="top"><span class="brand">Fodinha</span><span class="status" id="ginfo"></span><span class="status" id="netstatus2"></span><button class="sec leave">Sair</button></div>
   <div class="wrap">
     <div id="table">
       <div>
@@ -244,23 +245,36 @@ function setNet(t) { $('netstatus').textContent = t; $('netstatus2').textContent
 // O host guarda a verdade e manda a cada jogador só o que ele pode ver.
 let isHost = false, code = '', myId = null, peer = null, hostConn = null;
 let view = null; // o que eu vejo (vem do host)
-const H = { seats: [], conns: {}, game: null, chat: [], opts: {}, timer: null, cap: 4, lives: 5, roomName: '' };
+var invited = false;
+const H = { seats: [], conns: {}, game: null, chat: [], opts: {}, timer: null, rtimer: null, cap: 4, lives: 5, roomName: '', hostId: null, rematch: null };
 
 function myName() { const n = $('name').value.trim().slice(0, 16); if (n) store.set('fod-name', n); return n; }
 
 // ---------- Host ----------
+const sid = () => 'p' + Math.random().toString(36).slice(2, 8);
+const humans = () => H.seats.filter((s) => !s.bot);
 function hostCreate() {
   const name = myName(); if (!name) { $('name').focus(); toast('Digite seu nome'); return; }
   const rn = $('roomname').value.trim().slice(0, 24);
   code = slug(rn); if (code.length < 3) { $('roomname').focus(); toast('Dê um nome pra sala (pelo menos 3 letras)'); return; }
-  H.roomName = rn; H.cap = +$('c-players').value; H.lives = +$('c-lives').value; isHost = true; myId = 'h';
-  H.seats = [{ id: 'h', key: myKey, name, bot: false, on: true }];
+  myId = sid();
+  Object.assign(H, { roomName: rn, cap: +$('c-players').value, lives: +$('c-lives').value, hostId: myId, game: null, chat: [], conns: {}, rematch: null });
+  H.seats = [{ id: myId, key: myKey, name, bot: false, human: true, on: true }];
   $('homestatus').textContent = 'Abrindo sala…';
+  openHostPeer(false);
+}
+// Abre o "telefone" da sala. Na troca de dono, tenta de novo até o nome da sala ficar livre.
+function openHostPeer(migrating, tries = 0) {
+  isHost = true;
+  if (peer) try { peer.destroy(); } catch {}
   peer = new Peer(PREFIX + code, peerOpts());
-  peer.on('open', () => { location.hash = code; setNet('Sala aberta'); hostBroadcast(); show('lobby'); });
+  peer.on('open', () => { location.hash = code; setNet('Sala aberta'); if (!migrating) show('lobby'); hostTick(); });
   peer.on('connection', (c) => hostAccept(c));
   peer.on('error', (e) => {
-    if (e.type === 'unavailable-id') { peer.destroy(); peer = null; isHost = false; $('homestatus').textContent = 'Já existe uma sala aberta com esse nome. Escolha outro nome ou entre nela.'; return; }
+    if (e.type === 'unavailable-id') {
+      if (migrating && tries < 15) { setTimeout(() => openHostPeer(true, tries + 1), 2000); return; }
+      peer.destroy(); peer = null; isHost = false; $('homestatus').textContent = 'Já existe uma sala aberta com esse nome. Escolha outro nome ou entre nela.'; return;
+    }
     if (!view) { $('homestatus').textContent = 'Sem conexão com o servidor. Dá pra jogar só contra robôs.'; offlineStart(); }
     else setNet('Problema de conexão: ' + e.type);
   });
@@ -273,33 +287,51 @@ function hostAccept(conn) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'hello') {
       const name = String(m.name || 'Jogador').slice(0, 16);
-      let seat = H.seats.find((s) => s.key === m.key && !s.bot);
+      let seat = H.seats.find((s) => s.human && s.key === m.key);
       if (!seat) {
-        if (H.game) { conn.send({ t: 'err', msg: 'A partida já começou.' }); setTimeout(() => conn.close(), 500); return; }
-        if (H.seats.length >= H.cap) { conn.send({ t: 'err', msg: `Mesa cheia (${H.cap} jogadores).` }); setTimeout(() => conn.close(), 500); return; }
-        seat = { id: 'p' + Math.random().toString(36).slice(2, 8), key: m.key, name, bot: false };
+        if (H.game) { conn.send({ t: 'bye', msg: 'A partida já começou. Espere ela acabar.' }); setTimeout(() => conn.close(), 500); return; }
+        if (H.seats.length >= H.cap) { conn.send({ t: 'bye', msg: `Mesa cheia (${H.cap} jogadores).` }); setTimeout(() => conn.close(), 500); return; }
+        seat = { id: sid(), key: m.key, name, bot: false, human: true };
         H.seats.push(seat);
         addChat(null, `${name} entrou.`);
-      } else addChat(null, `${seat.name} voltou.`);
+      } else {
+        clearTimeout(seat.drop);
+        addChat(null, seat.bot ? `${seat.name} voltou e assumiu o lugar do robô.` : `${seat.name} voltou.`);
+        seat.bot = false;
+      }
       seat.on = true; H.conns[seat.id] = conn; conn.pid = seat.id;
-      hostBroadcast();
-    } else if (m.t === 'act' && conn.pid) hostAct(conn.pid, m.a);
-    else if (m.t === 'chat' && conn.pid) { const s = H.seats.find((x) => x.id === conn.pid); addChat(s?.name, String(m.text || '').slice(0, 120)); hostBroadcast(); }
+      hostTick();
+    } else if (!conn.pid) return;
+    else if (m.t === 'act') hostAct(conn.pid, m.a);
+    else if (m.t === 'chat') { const s = H.seats.find((x) => x.id === conn.pid); addChat(s?.name, String(m.text || '').slice(0, 120)); hostBroadcast(); }
+    else if (m.t === 'vote') hostVote(conn.pid, !!m.yes);
+    else if (m.t === 'leave') { const s = H.seats.find((x) => x.id === conn.pid); delete H.conns[conn.pid]; conn.pid = null; if (s) seatLeft(s, true); setTimeout(() => conn.close(), 300); }
   });
   conn.on('close', () => {
     const s = H.seats.find((x) => x.id === conn.pid);
     if (s && H.conns[s.id] === conn) {
       delete H.conns[s.id]; s.on = false;
-      if (!H.game) H.seats = H.seats.filter((x) => x !== s);
-      addChat(null, `${s.name} saiu.`); hostBroadcast();
+      if (!H.game) { seatLeft(s, true); return; }
+      addChat(null, `${s.name} caiu. Se não voltar em 30 s, um robô assume.`);
+      clearTimeout(s.drop); s.drop = setTimeout(() => { if (!s.on) seatLeft(s, false); }, 30000);
+      hostBroadcast();
     }
   });
+}
+// Um jogador saiu: na sala de espera some; no jogo, um robô assume o lugar.
+function seatLeft(s, byChoice) {
+  clearTimeout(s.drop); s.on = false;
+  if (!H.game) { H.seats = H.seats.filter((x) => x !== s); addChat(null, `${s.name} saiu da sala.`); }
+  else if (!s.bot) { s.bot = true; addChat(null, `${s.name} ${byChoice ? 'saiu' : 'não voltou'}. Um robô assume.`); }
+  if (H.rematch) { H.rematch.ans[s.id] = false; checkRematch(); }
+  hostTick();
 }
 function addChat(who, text) { H.chat.push({ who, text }); if (H.chat.length > 40) H.chat.shift(); }
 
 function readOpts() { return { lives: H.lives, maxCards: 0, blindOne: $('o-blind').checked, dealerRestrict: $('o-restrict').checked }; }
 function hostStart() {
   if (H.seats.length < H.cap) { toast(`Faltam ${H.cap - H.seats.length} jogador(es). Espere ou adicione robôs.`); return; }
+  H.rematch = null;
   H.game = F.createGame(H.seats.map((s) => ({ id: s.id, name: s.name, bot: s.bot })), readOpts());
   F.startRound(H.game);
   addChat(null, H.game.log.at(-1));
@@ -313,10 +345,11 @@ function hostAct(pid, a) {
   if (a.type === 'bid') addChat(null, `${nm} pediu ${a.n}.`);
   hostTick();
 }
-// Avança o que é automático: fechar vaza, robôs jogarem, próxima rodada.
+// Avança o que é automático: fechar vaza, robôs jogarem, próxima rodada, revanche.
 function hostTick() {
   clearTimeout(H.timer);
   const g = H.game;
+  if (g && g.phase === 'over' && !H.rematch) startRematch();
   hostBroadcast();
   if (!g) return;
   if (g.phase === 'trick') {
@@ -342,10 +375,100 @@ function hostTick() {
   }
 }
 function hostNextRound() { const g = H.game; if (g && g.phase === 'roundEnd') { F.startRound(g); addChat(null, g.log.at(-1)); hostTick(); } }
-function hostNewGame() { clearTimeout(H.timer); H.game = null; H.seats = H.seats.filter((s) => s.bot || s.on); addChat(null, 'Nova partida! Voltando para a sala.'); hostBroadcast(); }
+
+// ---------- Revanche: cada jogador real aceita ou recusa em 30 s ----------
+const REMATCH_MS = 30000;
+function startRematch() {
+  H.rematch = { until: Date.now() + REMATCH_MS, ans: {} };
+  for (const s of H.seats) if (s.bot) H.rematch.ans[s.id] = !s.human; // robôs de verdade topam; lugar de quem saiu não volta
+  addChat(null, 'Fim de jogo! Quem topa outra partida? (30 s pra responder)');
+  clearTimeout(H.rtimer); H.rtimer = setTimeout(resolveRematch, REMATCH_MS + 300);
+}
+function hostVote(pid, yes) {
+  if (!H.rematch || pid in H.rematch.ans) return;
+  H.rematch.ans[pid] = yes;
+  addChat(null, `${H.seats.find((s) => s.id === pid)?.name} ${yes ? 'topou' : 'não vai jogar'}.`);
+  if (!checkRematch()) hostBroadcast();
+}
+function checkRematch() { if (H.rematch && H.seats.every((s) => s.id in H.rematch.ans)) { resolveRematch(); return true; } return false; }
+function resolveRematch() {
+  const r = H.rematch; if (!r) return;
+  clearTimeout(H.rtimer);
+  const stay = H.seats.filter((s) => r.ans[s.id] === true);
+  const out = H.seats.filter((s) => r.ans[s.id] !== true && !s.bot);
+  for (const s of out) {
+    if (s.id === myId) continue;
+    const c = H.conns[s.id]; if (c) { try { c.send({ t: 'bye', msg: r.ans[s.id] === false ? 'Você saiu da sala.' : 'Você não respondeu a tempo e ficou de fora.' }); } catch {} delete H.conns[s.id]; setTimeout(() => c.close(), 400); }
+  }
+  H.rematch = null; H.game = null;
+  const hostStays = stay.some((s) => s.id === myId);
+  const humansIn = stay.filter((s) => !s.bot);
+  H.seats = stay;
+  if (!humansIn.length) { closeRoom('Ninguém quis jogar de novo. Sala encerrada.'); return; }
+  if (!hostStays) {
+    if (stay.length >= 2) { H.cap = stay.length; H.game = F.createGame(stay.map((x) => ({ id: x.id, name: x.name, bot: x.bot })), readOpts()); F.startRound(H.game); addChat(null, `Nova partida com ${stay.length} jogadores!`); addChat(null, H.game.log.at(-1)); }
+    handOver(r.ans[myId] === false ? 'Você saiu da sala.' : 'Você não respondeu a tempo e ficou de fora.'); return;
+  }
+  if (stay.length >= 2) { H.cap = stay.length; addChat(null, `Nova partida com ${stay.length} jogadores!`); hostStart(); }
+  else { addChat(null, 'Só você topou. Esperando mais gente na sala.'); hostBroadcast(); }
+}
+
+// ---------- Sair ----------
+function leaveRoom() {
+  if (!isHost) {
+    if (hostConn?.open) try { hostConn.send({ t: 'leave' }); } catch {}
+    setTimeout(() => goHome('Você saiu da sala.'), 300); return;
+  }
+  const me = H.seats.find((s) => s.id === myId);
+  if (H.game && me) { me.bot = true; me.on = false; addChat(null, `${me.name} saiu. Um robô assume.`); }
+  else H.seats = H.seats.filter((s) => s.id !== myId);
+  if (H.rematch) H.rematch.ans[myId] = false;
+  handOver('Você saiu da sala.');
+}
+// O dono sai: passa a sala pra outro jogador conectado. Se não tiver ninguém, encerra.
+function handOver(myMsg) {
+  const next = H.seats.find((s) => !s.bot && s.id !== myId && H.conns[s.id]);
+  if (!next) { closeRoom('Todos os jogadores saíram. Sala encerrada.', myMsg); return; }
+  clearTimeout(H.timer); clearTimeout(H.rtimer);
+  const snap = JSON.parse(JSON.stringify({ seats: H.seats.map(({ drop, ...s }) => s), game: H.game, chat: H.chat, cap: H.cap, lives: H.lives, roomName: H.roomName, opts: readOpts(), rematch: H.rematch }));
+  addChat(null, `${next.name} agora é o dono da sala.`);
+  snap.chat = H.chat;
+  try { H.conns[next.id].send({ t: 'host', snap, you: next.id }); } catch {}
+  for (const id in H.conns) if (id !== next.id) try { H.conns[id].send({ t: 'moving' }); } catch {}
+  setTimeout(() => { for (const c of Object.values(H.conns)) try { c.close(); } catch {} goHome(myMsg); }, 700);
+}
+function becomeHost(snap, you) {
+  // Sou o novo dono: carrego a mesa e reabro a sala com o mesmo nome.
+  closeDlg(); lastSeen.phase = '';
+  myId = you; isHost = true; hostConn = null;
+  Object.assign(H, { seats: snap.seats, game: snap.game, chat: snap.chat, cap: snap.cap, lives: snap.lives, roomName: snap.roomName, hostId: you, conns: {}, rematch: snap.rematch });
+  $('o-blind').checked = snap.opts.blindOne; $('o-restrict').checked = snap.opts.dealerRestrict;
+  for (const s of H.seats) {
+    if (s.id === you) { s.on = true; s.bot = false; continue; }
+    if (!s.bot) { s.on = false; s.drop = setTimeout(() => { if (!s.on) seatLeft(s, false); }, 30000); }
+  }
+  if (H.rematch) { H.rematch.until = Date.now() + Math.max(5000, H.rematch.until - Date.now()); clearTimeout(H.rtimer); H.rtimer = setTimeout(resolveRematch, H.rematch.until - Date.now()); }
+  addChat(null, 'Você agora é o dono da sala.');
+  setNet('Reabrindo a sala…');
+  openHostPeer(true);
+}
+function closeRoom(msg, myMsg) {
+  clearTimeout(H.timer); clearTimeout(H.rtimer);
+  for (const c of Object.values(H.conns)) { try { c.send({ t: 'bye', msg }); } catch {} setTimeout(() => { try { c.close(); } catch {} }, 400); }
+  setTimeout(() => goHome(myMsg || msg), 500);
+}
+function goHome(msg) {
+  isHost = false; hostConn = null; view = null; lastSeen.phase = ''; lastSeen.round = 0;
+  Object.assign(H, { seats: [], conns: {}, game: null, chat: [], rematch: null });
+  if (peer) { const p = peer; peer = null; try { p.destroy(); } catch {} }
+  closeDlg(); history.replaceState(null, '', location.pathname + location.search);
+  invited = false; $('create').classList.remove('sec'); $('join').classList.add('sec');
+  $('homestatus').textContent = msg || ''; show('home');
+}
 
 function hostBroadcast() {
-  const base = { code, roomName: H.roomName, cap: H.cap, opts: readOpts(), seats: H.seats.map((s) => ({ id: s.id, name: s.name, bot: s.bot, on: s.bot || s.id === 'h' || !!s.on })), chat: H.chat.slice(-30) };
+  const r = H.rematch;
+  const base = { code, roomName: H.roomName, cap: H.cap, hostId: H.hostId = myId, opts: readOpts(), seats: H.seats.map((s) => ({ id: s.id, name: s.name, bot: s.bot, human: !!s.human, on: s.bot || s.id === myId || !!s.on })), chat: H.chat.slice(-30), rematch: r ? { left: Math.max(0, r.until - Date.now()), ans: r.ans } : null };
   for (const s of H.seats) {
     const v = Object.assign({}, base, { me: s.id, game: H.game ? F.viewFor(H.game, s.id) : null });
     if (s.id === myId) receive(v);
@@ -354,28 +477,45 @@ function hostBroadcast() {
 }
 
 // ---------- Convidado ----------
+let lost = 0;
 function guestJoin(c) {
   const name = myName(); if (!name) { $('name').focus(); toast('Digite seu nome'); return; }
   c = slug(c); if (c.length < 3) { $('joincode').focus(); toast('Digite o nome da sala'); return; }
-  code = c; isHost = false;
+  code = c; isHost = false; lost = 0;
   $('homestatus').textContent = 'Conectando na sala ' + code + '…';
   if (peer) peer.destroy();
-  peer = new Peer(peerOpts());
-  peer.on('open', () => connectHost());
-  peer.on('error', (e) => {
-    if (e.type === 'peer-unavailable') { $('homestatus').textContent = 'Sala não encontrada. Confira o nome (quem criou a sala precisa estar com a página aberta).'; setNet('Sala fechada'); }
-    else { $('homestatus').textContent = 'Erro de conexão: ' + e.type; setNet('Erro: ' + e.type); }
+  const me = new Peer(peerOpts()); peer = me;
+  me.on('open', () => connectHost());
+  me.on('error', (e) => {
+    if (peer !== me || isHost) return;
+    if (e.type === 'peer-unavailable') {
+      if (!view) { $('homestatus').textContent = 'Sala não encontrada. Confira o nome (quem criou a sala precisa estar com a página aberta).'; setNet('Sala fechada'); }
+      else if (++lost > 12) goHome('A sala foi encerrada.');
+      else setTimeout(() => { if (peer === me && !isHost) connectHost(); }, 2500);
+    } else { $('homestatus').textContent = 'Erro de conexão: ' + e.type; setNet('Erro: ' + e.type); }
   });
-  peer.on('disconnected', () => setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500));
+  me.on('disconnected', () => setTimeout(() => { if (peer === me) try { me.reconnect(); } catch {} }, 1500));
 }
 function connectHost() {
-  hostConn = peer.connect(PREFIX + code, { reliable: true });
-  hostConn.on('open', () => { hostConn.send({ t: 'hello', key: myKey, name: myName() }); setNet('Conectado'); location.hash = code; });
-  hostConn.on('data', (m) => { if (m?.t === 'state') receive(m.v); else if (m?.t === 'err') toast(m.msg); });
-  hostConn.on('close', () => { setNet('Conexão caiu, tentando voltar…'); toast('Conexão com o dono da sala caiu'); setTimeout(() => { if (peer && !peer.destroyed) connectHost(); }, 2500); });
+  const me = peer;
+  const c = peer.connect(PREFIX + code, { reliable: true }); hostConn = c;
+  c.on('open', () => { lost = 0; c.send({ t: 'hello', key: myKey, name: myName() }); setNet('Conectado'); location.hash = code; });
+  c.on('data', (m) => {
+    if (m?.t === 'state') receive(m.v);
+    else if (m?.t === 'err') toast(m.msg);
+    else if (m?.t === 'bye') { c.byed = true; goHome(m.msg); }
+    else if (m?.t === 'moving') { c.byed = true; setNet('O dono saiu, trocando de dono…'); setTimeout(() => { if (peer === me && !isHost) connectHost(); }, 2500); }
+    else if (m?.t === 'host') { c.byed = true; becomeHost(m.snap, m.you); }
+  });
+  c.on('close', () => {
+    if (c.byed || peer !== me || isHost || hostConn !== c) return;
+    setNet('Conexão caiu, tentando voltar…');
+    setTimeout(() => { if (peer === me && !isHost && hostConn === c) connectHost(); }, 2500);
+  });
 }
 
 function send(a) { if (isHost) hostAct(myId, a); else if (hostConn?.open) hostConn.send({ t: 'act', a }); else toast('Sem conexão'); }
+function vote(yes) { if (isHost) hostVote(myId, yes); else if (hostConn?.open) hostConn.send({ t: 'vote', yes }); }
 
 // ---------- Tela ----------
 const lastSeen = { round: 0, phase: '' };
@@ -389,7 +529,7 @@ function renderLobby(v) {
   $('lcode').textContent = v.roomName || v.code;
   const link = inviteLink(v.code);
   $('linktext').textContent = link ? link.replace(/^https?:\/\//, '') : 'Mande o código pros amigos';
-  $('plist').innerHTML = v.seats.map((s) => `<li><span>${esc(s.name)}${s.id === v.me ? ' (você)' : ''}</span>${s.id === 'h' ? '<span class="tag">dono</span>' : ''}${s.bot ? '<span class="tag">robô</span>' : ''}${!s.on ? '<span class="tag">offline</span>' : ''}${isHost && s.id !== 'h' ? `<button class="sec" data-kick="${esc(s.id)}" aria-label="Tirar">✕</button>` : ''}</li>`).join('');
+  $('plist').innerHTML = v.seats.map((s) => `<li><span>${esc(s.name)}${s.id === v.me ? ' (você)' : ''}</span>${s.id === v.hostId ? '<span class="tag">dono</span>' : ''}${s.bot ? '<span class="tag">robô</span>' : ''}${!s.on ? '<span class="tag">offline</span>' : ''}${isHost && s.id !== v.me ? `<button class="sec" data-kick="${esc(s.id)}" aria-label="Tirar">✕</button>` : ''}</li>`).join('');
   $('hostbtns').classList.toggle('hide', !isHost);
   const full = v.seats.length >= v.cap, maxC = Math.floor(F.DECK_SIZE / v.cap);
   $('waithost').textContent = `${v.seats.length} de ${v.cap} jogadores. ` + (isHost ? (full ? 'Mesa completa, pode começar!' : 'Mande o link pros amigos ou complete com robôs.') : 'Esperando o dono da sala começar…');
@@ -450,7 +590,7 @@ function renderGame(v) {
   $('log').scrollTop = 1e6;
   // janelas de fim de rodada / jogo
   if (g.phase === 'roundEnd' && !(lastSeen.round === g.round && lastSeen.phase === 'roundEnd')) roundDialog(g);
-  if (g.phase === 'over' && lastSeen.phase !== 'over') overDialog(g);
+  if (g.phase === 'over') overDialog(g);
   if (g.phase === 'bid' && lastSeen.phase !== 'bid') closeDlg();
   lastSeen.round = g.round; lastSeen.phase = g.phase;
 }
@@ -471,7 +611,19 @@ function roundDialog(g) {
 }
 function overDialog(g) {
   const w = (g.winners || []).map((id) => g.players.find((p) => p.id === id).name);
-  dlg(w.length === 1 ? `${w[0]} venceu!` : `Empate: ${w.join(', ')}`, resultTable(g, g.history.at(-1)), (isHost ? '<button id="newgame">Nova partida</button>' : '<span class="status">Esperando o dono da sala…</span>') + '<button class="sec" id="dlgclose">Fechar</button>');
+  const r = view.rematch, mine = r ? r.ans[view.me] : undefined;
+  const humansNow = view.seats.filter((s) => s.human && (!s.bot || s.id in (r?.ans || {})));
+  const votes = r ? '<p class="status" style="margin:14px 0 4px">Outra partida na mesma sala? <b id="rcount"></b></p><ul class="votes">' + humansNow.map((s) => { const a = r.ans[s.id]; return `<li>${esc(s.name)}: ${a === true ? '<span class="ok">topou</span>' : a === false ? '<span class="lost">fora</span>' : 'pensando…'}</li>`; }).join('') + '</ul>' : '';
+  const acts = r && mine === undefined ? '<button id="vyes">Jogar de novo</button><button class="sec" id="vno">Não, vou sair</button>' : (r ? '<span class="status">Esperando os outros responderem…</span>' : '');
+  dlg(w.length === 1 ? `${w[0]} venceu!` : `Empate: ${w.join(', ')}`, resultTable(g, g.history.at(-1)) + votes, acts);
+  if (r) { overDialog.end = Date.now() + r.left; tickCount(); }
+}
+function tickCount() {
+  clearTimeout(tickCount.t);
+  const el = $('rcount'); if (!el || !$('dlg').open) return;
+  const left = Math.max(0, Math.ceil((overDialog.end - Date.now()) / 1000));
+  el.textContent = `(${left} s)`;
+  if (left > 0) tickCount.t = setTimeout(tickCount, 500);
 }
 
 // ---------- Eventos ----------
@@ -508,18 +660,20 @@ $('hand').addEventListener('click', (e) => {
 $('hand').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.card.play')) { e.preventDefault(); playFromEl(e.target); } });
 $('dlga').addEventListener('click', (e) => {
   if (e.target.id === 'nextround') hostNextRound();
-  else if (e.target.id === 'newgame') { closeDlg(); hostNewGame(); }
+  else if (e.target.id === 'vyes') vote(true);
+  else if (e.target.id === 'vno') { vote(false); if (!isHost) setTimeout(() => goHome('Você saiu da sala.'), 400); }
+  else if (e.target.id === 'leaveok') { closeDlg(); leaveRoom(); }
   else if (e.target.id === 'dlgclose') closeDlg();
 });
 $('chatform').addEventListener('submit', (e) => {
   e.preventDefault(); const t = $('chatin').value.trim(); if (!t) return; $('chatin').value = '';
-  if (isHost) { addChat(H.seats[0].name, t.slice(0, 120)); hostBroadcast(); } else if (hostConn?.open) hostConn.send({ t: 'chat', text: t });
+  if (isHost) { addChat(H.seats.find((s) => s.id === myId)?.name, t.slice(0, 120)); hostBroadcast(); } else if (hostConn?.open) hostConn.send({ t: 'chat', text: t });
 });
-window.addEventListener('beforeunload', (e) => { if (isHost && H.seats.some((s) => !s.bot && s.id !== 'h')) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', (e) => { if (isHost && H.seats.some((s) => !s.bot && s.id !== myId)) { e.preventDefault(); e.returnValue = ''; } });
+for (const b of document.querySelectorAll('.leave')) b.addEventListener('click', () => dlg('Sair da sala?', H.game || view?.game ? '<p>Um robô vai jogar no seu lugar até o fim da partida.</p>' : '<p>Você volta pra tela inicial.</p>', '<button id="leaveok">Sair</button><button class="sec" id="dlgclose">Ficar</button>'));
 
 // Link de convite: #CODIGO
 const h = location.hash.replace('#', '').toLowerCase();
-var invited = false;
 if (/^[a-z0-9-]{3,24}$/.test(h)) { $('joincode').value = h; $('create').classList.add('sec'); $('join').classList.remove('sec'); $('homestatus').textContent = 'Você foi convidado para a sala "' + h + '". Digite seu nome e clique em Entrar.'; invited = true; }
 }
 </script>
