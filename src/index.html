@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fodinha</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%99%A3%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e4a30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fodinha">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="description" content="Jogue Fodinha online com os amigos: crie uma sala, mande o link e jogue no navegador, sem cadastro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
@@ -102,6 +109,8 @@ dialog{border:0;border-radius:20px;background:#0b3a26;color:var(--ink);max-width
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
 .votes{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px}
+.install{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:18px;padding:12px 14px;border-radius:14px;background:rgba(255,207,63,.14);border:1px solid rgba(255,207,63,.4)}
+.install div{flex:1 1 200px;font-size:14px}.install b{display:block;font-size:15px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a0d12;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:9}
 .status{font-size:14px;color:var(--mut)}
 #chatform{display:flex;gap:8px}#chatform input{flex:1}
@@ -133,6 +142,10 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
         </div>
         <div class="status" id="homestatus"></div>
       </form>
+      <div class="install hide" id="install">
+        <div><b>Instale o Fodinha</b><span id="installtxt">Fica na tela inicial e abre como um app.</span></div>
+        <button type="button" id="installbtn">Instalar app</button>
+      </div>
     </div>
   </div>
 </section>
@@ -671,6 +684,26 @@ $('chatform').addEventListener('submit', (e) => {
 });
 window.addEventListener('beforeunload', (e) => { if (isHost && H.seats.some((s) => !s.bot && s.id !== myId)) { e.preventDefault(); e.returnValue = ''; } });
 for (const b of document.querySelectorAll('.leave')) b.addEventListener('click', () => dlg('Sair da sala?', H.game || view?.game ? '<p>Um robô vai jogar no seu lugar até o fim da partida.</p>' : '<p>Você volta pra tela inicial.</p>', '<button id="leaveok">Sair</button><button class="sec" id="dlgclose">Ficar</button>'));
+
+// ---------- App instalável ----------
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+let installEvt = null;
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (!standalone) $('install').classList.remove('hide'); });
+window.addEventListener('appinstalled', () => { $('install').classList.add('hide'); toast('App instalado! Procure o Fodinha na sua tela inicial.'); });
+if (ios && !standalone && location.protocol.startsWith('http')) {
+  $('install').classList.remove('hide');
+  $('installtxt').textContent = 'No iPhone: toque em Compartilhar (quadrado com seta) e depois em "Adicionar à Tela de Início".';
+  $('installbtn').classList.add('hide');
+}
+$('installbtn').addEventListener('click', async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  const r = await installEvt.userChoice.catch(() => null);
+  installEvt = null;
+  if (r?.outcome === 'accepted') $('install').classList.add('hide');
+});
 
 // Link de convite: #CODIGO
 const h = location.hash.replace('#', '').toLowerCase();
