@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fodinha</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%99%A3%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Jogue Fodinha online com os amigos: crie uma sala, mande o link e jogue no navegador, sem cadastro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--felt:#14603f;--felt2:#0e4a30;--wood:#5b3418;--ink:#fdf8ec;--card:#fffdf6;--red:#d0233a;--blk:#1b1b1f;--acc:#ffcf3f;--mut:#b9d8c6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 35%,var(--felt) 0%,var(--felt2) 75%);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.brand{font-family:'Alfa Slab One',Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button,input,select{font:inherit}
+button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:var(--acc);color:#2a1a00;font-weight:800;cursor:pointer}
+button.sec{background:rgba(255,255,255,.12);color:var(--ink)}
+button:disabled{opacity:.35;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,.card:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input,select{min-height:44px;font-size:16px;padding:0 12px;border-radius:12px;border:2px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:var(--ink)}
+.hide{display:none!important}
+.wrap{max-width:1240px;margin:0 auto;padding:16px}
+/* Início */
+#home{min-height:100%;display:grid;place-items:center;padding:24px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center;max-width:1000px;width:100%}
+.fan{position:relative;height:320px}
+.fan .card{position:absolute;left:50%;top:30px;width:130px;height:186px;font-size:30px;transform-origin:50% 140%}
+.hero h1{font-size:clamp(48px,9vw,88px);color:var(--acc);text-shadow:0 4px 0 var(--wood)}
+.hero p{color:var(--mut);max-width:42ch}
+.form{display:grid;gap:12px;margin-top:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>input{flex:1 1 160px}
+.or{color:var(--mut);font-size:14px;margin:4px 0}
+@media(max-width:760px){.hero{grid-template-columns:1fr;gap:8px}.fan{height:220px;order:-1}.fan .card{width:96px;height:138px;font-size:22px}}
+/* Cartas */
+.card{width:64px;height:92px;border-radius:9px;background:var(--card);color:var(--blk);box-shadow:0 3px 0 rgba(0,0,0,.25),0 6px 14px rgba(0,0,0,.3);display:grid;place-items:center;position:relative;font-weight:800;font-size:18px;flex:none;user-select:none}
+.card.r{color:var(--red)}
+.card .c{position:absolute;top:4px;left:6px;line-height:1;text-align:center;font-size:.85em}
+.card .c i{display:block;font-style:normal}
+.card .b{font-size:1.9em}
+.card.back{background:repeating-linear-gradient(45deg,#a3192c 0 6px,#8a1424 6px 12px);border:4px solid var(--card)}
+.card.mani::after{content:'';position:absolute;inset:-3px;border-radius:11px;border:3px solid var(--acc)}
+.card.sm{width:34px;height:48px;font-size:11px;border-radius:6px}
+.card.sm.back{border-width:2px}
+.card.sm .c{position:static;font-size:13px}.card.sm .b{display:none}
+/* Lobby */
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:rgba(0,0,0,.2)}
+.top .brand{font-size:26px;color:var(--acc)}
+.code{font-family:'Alfa Slab One',serif;font-size:44px;letter-spacing:.08em;color:var(--acc)}
+.panel{background:rgba(0,0,0,.22);border-radius:18px;padding:18px}
+.lobby{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:760px){.lobby{grid-template-columns:1fr}}
+.plist{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.07);padding:8px 12px;border-radius:12px}
+.plist li span{flex:1}
+.tag{font-size:13px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.14)}
+.opts{display:grid;gap:10px}
+.opts label{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.opts input[type=checkbox]{width:24px;height:24px;min-height:0}
+.opts select{width:110px}
+/* Mesa */
+#table{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+@media(max-width:900px){#table{grid-template-columns:1fr}}
+.seats{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.seat{background:rgba(0,0,0,.25);border-radius:14px;padding:8px 12px;min-width:130px;border:2px solid transparent;text-align:center}
+.seat.turn{border-color:var(--acc);box-shadow:0 0 0 4px rgba(255,207,63,.25)}
+.seat.dead{opacity:.4}
+.seat .nm{font-weight:800;display:flex;gap:6px;justify-content:center;align-items:center}
+.seat .lv{color:#ff8a98;letter-spacing:1px;font-size:14px}
+.seat .bt{font-size:13px;color:var(--mut)}
+.seat .mini{display:flex;justify-content:center;margin-top:4px;min-height:48px}
+.seat .mini .card{margin-left:-20px}.seat .mini .card:first-child{margin-left:0}
+.dealer{background:var(--acc);color:#2a1a00;border-radius:99px;font-size:11px;padding:0 6px;font-weight:800}
+.center{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;margin:22px 0;padding:18px;border-radius:24px;border:2px dashed rgba(255,255,255,.18);min-height:180px}
+.vira{text-align:center;font-size:13px;color:var(--mut)}
+.vira b{display:block;color:var(--acc);font-size:15px;margin-top:6px}
+.trick{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+.trick figure{margin:0;text-align:center;font-size:13px;color:var(--mut)}
+.trick figure.win .card{transform:translateY(-8px);box-shadow:0 0 0 4px var(--acc),0 10px 18px rgba(0,0,0,.4)}
+.msg{text-align:center;font-weight:800;font-size:18px;min-height:28px}
+.me{background:rgba(0,0,0,.25);border-radius:18px;padding:14px}
+.me .hd{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center}
+.hand{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0;min-height:96px}
+.hand .card.play{cursor:pointer;transition:transform .12s}
+.hand .card.play:hover{transform:translateY(-10px)}
+.bids{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.bids button{min-width:52px}
+.side{display:grid;gap:12px;align-content:start}
+.side h2{font-size:18px;margin-bottom:6px}
+#log{font-size:14px;max-height:220px;overflow:auto;color:var(--mut)}
+#log p{margin:2px 0}#log b{color:var(--ink)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{padding:6px 8px;text-align:center;border-bottom:1px solid rgba(255,255,255,.12)}
+th{color:var(--mut);font-weight:700}td:first-child,th:first-child{text-align:left}
+.lost{color:#ff8a98;font-weight:800}.ok{color:#9ff0b9;font-weight:800}
+dialog{border:0;border-radius:20px;background:#0b3a26;color:var(--ink);max-width:min(560px,92vw);padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#2a0d12;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:9}
+.status{font-size:14px;color:var(--mut)}
+#chatform{display:flex;gap:8px}#chatform input{flex:1}
+.rules{font-size:14px;color:var(--mut)}.rules li{margin:2px 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="home">
+  <div class="hero">
+    <div class="fan" id="fan" aria-hidden="true"></div>
+    <div>
+      <h1>Fodinha</h1>
+      <p>Crie uma sala, mande o link pra galera e joguem direto no navegador. Sem cadastro.</p>
+      <form class="form" id="homeform">
+        <input id="name" maxlength="16" placeholder="Seu nome" autocomplete="nickname" required>
+        <button type="button" id="create">Criar sala</button>
+        <div class="or">ou entre numa sala</div>
+        <div class="row">
+          <input id="joincode" maxlength="5" placeholder="Código (ex: KXT4P)" autocapitalize="characters">
+          <button type="button" class="sec" id="join">Entrar</button>
+        </div>
+        <div class="status" id="homestatus"></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="lobby" class="hide">
+  <div class="top"><span class="brand">Fodinha</span><span class="status" id="netstatus"></span></div>
+  <div class="wrap">
+    <div class="lobby">
+      <div class="panel">
+        <div class="status">Código da sala</div>
+        <div class="code" id="lcode"></div>
+        <div class="row"><button id="copylink" class="sec">Copiar link do convite</button><span class="status" id="linktext"></span></div>
+        <h2 style="font-size:22px;margin-top:18px">Na mesa</h2>
+        <ul class="plist" id="plist"></ul>
+        <div class="row" id="hostbtns">
+          <button class="sec" id="addbot">Adicionar robô</button>
+          <button id="start">Começar partida</button>
+        </div>
+        <p class="status" id="waithost"></p>
+      </div>
+      <div class="panel">
+        <h2 style="font-size:22px">Regras da mesa</h2>
+        <div class="opts" id="opts">
+          <label>Vidas iniciais <select id="o-lives"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>10</option></select></label>
+          <label>Máximo de cartas <select id="o-max"><option value="0">Até acabar o baralho</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option></select></label>
+          <label>Rodada de 1 carta na testa <input type="checkbox" id="o-blind" checked></label>
+          <label>Último não pode fechar a soma <input type="checkbox" id="o-restrict" checked></label>
+        </div>
+        <ul class="rules">
+          <li>Baralho de 40 cartas: 4 5 6 7 Q J K A 2 3.</li>
+          <li>Manilha é a carta seguinte à vira. Entre manilhas: ♦ &lt; ♠ &lt; ♥ &lt; ♣.</li>
+          <li>Cartas iguais se anulam; leva a próxima mais alta.</li>
+          <li>Perde 1 vida por vaza de diferença entre o pedido e o feito.</li>
+          <li>Não precisa seguir naipe.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="game" class="hide">
+  <div class="top"><span class="brand">Fodinha</span><span class="status" id="ginfo"></span><span class="status" id="netstatus2"></span></div>
+  <div class="wrap">
+    <div id="table">
+      <div>
+        <div class="seats" id="seats"></div>
+        <div class="center">
+          <div class="vira"><div>Vira</div><div id="vira"></div><b id="mani"></b></div>
+          <div><div class="trick" id="trick"></div><div class="msg" id="tmsg"></div></div>
+        </div>
+        <div class="me">
+          <div class="hd"><strong id="mename"></strong><span id="mestat" class="status"></span></div>
+          <div class="hand" id="hand"></div>
+          <div class="bids" id="bids"></div>
+        </div>
+      </div>
+      <div class="side">
+        <div class="panel"><h2>Placar</h2><table id="score"></table></div>
+        <div class="panel"><h2>Mesa</h2><div id="log"></div>
+          <form id="chatform"><input id="chatin" maxlength="120" placeholder="Mandar mensagem"><button class="sec">Enviar</button></form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<dialog id="dlg"><h2 id="dlgt"></h2><div id="dlgb"></div><div class="row" style="margin-top:16px;justify-content:flex-end" id="dlga"></div></dialog>
+<div class="toast hide" id="toast"></div>
+
+<script src="peerjs.min.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const F = window.Fodinha;
+if (!F || !window.Peer) { document.getElementById('homestatus').textContent = 'Arquivos do jogo incompletos. Abra a versão completa do index.html.'; }
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PREFIX = 'fodinha-br-v1-';
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+let myKey = store.get('fod-key');
+if (!myKey) { myKey = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('fod-key', myKey); }
+$('name').value = store.get('fod-name') || '';
+
+// Servidor de sinalização (padrão: nuvem gratuita do PeerJS). ?ps=host:porta para testes locais.
+const qs = new URLSearchParams(location.search);
+function peerOpts() {
+  const o = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] } };
+  const ps = qs.get('ps');
+  if (ps) { const [h, p] = ps.split(':'); Object.assign(o, { host: h, port: +p, path: '/', secure: false }); }
+  return o;
+}
+
+// ---------- Cartas ----------
+function cardHTML(c, extra = '') {
+  if (!c) return `<div class="card back ${extra}"></div>`;
+  const r = F.rankOf(c), s = F.suitOf(c), red = s === 'o' || s === 'c';
+  return `<div class="card ${red ? 'r' : ''} ${extra}" data-c="${esc(c)}" aria-label="${esc(r)} de ${F.SUIT_NAME[s]}"><span class="c">${esc(r)}<i>${F.SUIT_SYM[s]}</i></span><span class="b">${F.SUIT_SYM[s]}</span></div>`;
+}
+$('fan').innerHTML = ['3p', '2c', 'Ae', 'Ko', '7p'].map((c, i) => cardHTML(c).replace('class="card', `style="transform:translateX(-50%) rotate(${(i - 2) * 14}deg)" class="card`)).join('');
+
+function inviteLink(c) { return location.protocol.startsWith('http') ? location.origin + location.pathname + '#' + c : ''; }
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hide'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hide'), 3200); }
+function show(id) { for (const s of ['home', 'lobby', 'game']) $(s).classList.toggle('hide', s !== id); }
+function setNet(t) { $('netstatus').textContent = t; $('netstatus2').textContent = t; }
+
+// ---------- Estado compartilhado ----------
+// O host guarda a verdade e manda a cada jogador só o que ele pode ver.
+let isHost = false, code = '', myId = null, peer = null, hostConn = null;
+let view = null; // o que eu vejo (vem do host)
+const H = { seats: [], conns: {}, game: null, chat: [], opts: {}, timer: null };
+
+function genCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({ length: 5 }, () => a[Math.floor(Math.random() * a.length)]).join(''); }
+function myName() { const n = $('name').value.trim().slice(0, 16); if (n) store.set('fod-name', n); return n; }
+
+// ---------- Host ----------
+function hostCreate() {
+  const name = myName(); if (!name) { $('name').focus(); toast('Digite seu nome'); return; }
+  code = genCode(); isHost = true; myId = 'h';
+  H.seats = [{ id: 'h', key: myKey, name, bot: false, on: true }];
+  $('homestatus').textContent = 'Abrindo sala…';
+  peer = new Peer(PREFIX + code, peerOpts());
+  peer.on('open', () => { location.hash = code; setNet('Sala aberta'); hostBroadcast(); show('lobby'); });
+  peer.on('connection', (c) => hostAccept(c));
+  peer.on('error', (e) => {
+    if (e.type === 'unavailable-id') { peer.destroy(); hostCreate(); return; }
+    if (!view) { $('homestatus').textContent = 'Sem conexão com o servidor. Dá pra jogar só contra robôs.'; offlineStart(); }
+    else setNet('Problema de conexão: ' + e.type);
+  });
+  peer.on('disconnected', () => { setNet('Reconectando…'); setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500); });
+}
+function offlineStart() { setNet('Modo offline (só robôs)'); hostBroadcast(); show('lobby'); }
+
+function hostAccept(conn) {
+  conn.on('data', (m) => {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'hello') {
+      const name = String(m.name || 'Jogador').slice(0, 16);
+      let seat = H.seats.find((s) => s.key === m.key && !s.bot);
+      if (!seat) {
+        if (H.game) { conn.send({ t: 'err', msg: 'A partida já começou.' }); setTimeout(() => conn.close(), 500); return; }
+        if (H.seats.length >= 10) { conn.send({ t: 'err', msg: 'Mesa cheia.' }); return; }
+        seat = { id: 'p' + Math.random().toString(36).slice(2, 8), key: m.key, name, bot: false };
+        H.seats.push(seat);
+        addChat(null, `${name} entrou.`);
+      } else addChat(null, `${seat.name} voltou.`);
+      seat.on = true; H.conns[seat.id] = conn; conn.pid = seat.id;
+      hostBroadcast();
+    } else if (m.t === 'act' && conn.pid) hostAct(conn.pid, m.a);
+    else if (m.t === 'chat' && conn.pid) { const s = H.seats.find((x) => x.id === conn.pid); addChat(s?.name, String(m.text || '').slice(0, 120)); hostBroadcast(); }
+  });
+  conn.on('close', () => {
+    const s = H.seats.find((x) => x.id === conn.pid);
+    if (s && H.conns[s.id] === conn) {
+      delete H.conns[s.id]; s.on = false;
+      if (!H.game) H.seats = H.seats.filter((x) => x !== s);
+      addChat(null, `${s.name} saiu.`); hostBroadcast();
+    }
+  });
+}
+function addChat(who, text) { H.chat.push({ who, text }); if (H.chat.length > 40) H.chat.shift(); }
+
+function readOpts() { return { lives: +$('o-lives').value, maxCards: +$('o-max').value, blindOne: $('o-blind').checked, dealerRestrict: $('o-restrict').checked }; }
+function hostStart() {
+  if (H.seats.length < 2) { toast('Precisa de pelo menos 2 jogadores'); return; }
+  H.game = F.createGame(H.seats.map((s) => ({ id: s.id, name: s.name, bot: s.bot })), readOpts());
+  F.startRound(H.game);
+  addChat(null, H.game.log.at(-1));
+  hostTick();
+}
+function hostAct(pid, a) {
+  const g = H.game; if (!g) return;
+  try { F.apply(g, pid, a); }
+  catch (e) { const c = H.conns[pid]; if (c) c.send({ t: 'err', msg: e.message }); else if (pid === myId) toast(e.message); return; }
+  const nm = H.seats.find((s) => s.id === pid)?.name;
+  if (a.type === 'bid') addChat(null, `${nm} pediu ${a.n}.`);
+  hostTick();
+}
+// Avança o que é automático: fechar vaza, robôs jogarem, próxima rodada.
+function hostTick() {
+  clearTimeout(H.timer);
+  const g = H.game;
+  hostBroadcast();
+  if (!g) return;
+  if (g.phase === 'trick') {
+    H.timer = setTimeout(() => {
+      F.closeTrick(g);
+      const w = g.lastTrick.winner;
+      addChat(null, w ? `${H.seats.find((s) => s.id === w).name} levou a vaza.` : 'Empatou tudo, ninguém levou.');
+      if (g.phase === 'roundEnd' || g.phase === 'over') {
+        const row = g.history.at(-1);
+        const lost = Object.entries(row.res).filter(([, r]) => r.lost).map(([id, r]) => `${H.seats.find((s) => s.id === id).name} −${r.lost}`);
+        addChat(null, lost.length ? 'Perderam vida: ' + lost.join(', ') + '.' : 'Ninguém perdeu vida!');
+      }
+      hostTick();
+    }, 1900);
+    return;
+  }
+  if (g.phase === 'roundEnd') {
+    H.timer = setTimeout(() => { if (H.game === g && g.phase === 'roundEnd') { F.startRound(g); addChat(null, g.log.at(-1)); hostTick(); } }, 6000);
+    return;
+  }
+  if ((g.phase === 'bid' || g.phase === 'play') && H.seats.find((s) => s.id === g.turn)?.bot) {
+    H.timer = setTimeout(() => { const a = F.botAction(g, g.turn); if (a) hostAct(g.turn, a); }, 900);
+  }
+}
+function hostNextRound() { const g = H.game; if (g && g.phase === 'roundEnd') { F.startRound(g); addChat(null, g.log.at(-1)); hostTick(); } }
+function hostNewGame() { clearTimeout(H.timer); H.game = null; H.seats = H.seats.filter((s) => s.bot || s.on); addChat(null, 'Nova partida! Voltando para a sala.'); hostBroadcast(); }
+
+function hostBroadcast() {
+  const base = { code, opts: readOpts(), seats: H.seats.map((s) => ({ id: s.id, name: s.name, bot: s.bot, on: s.bot || s.id === 'h' || !!s.on })), chat: H.chat.slice(-30) };
+  for (const s of H.seats) {
+    const v = Object.assign({}, base, { me: s.id, game: H.game ? F.viewFor(H.game, s.id) : null });
+    if (s.id === myId) receive(v);
+    else if (H.conns[s.id]) try { H.conns[s.id].send({ t: 'state', v }); } catch {}
+  }
+}
+
+// ---------- Convidado ----------
+function guestJoin(c) {
+  const name = myName(); if (!name) { $('name').focus(); toast('Digite seu nome'); return; }
+  c = (c || '').trim().toUpperCase(); if (c.length !== 5) { toast('Código tem 5 letras'); return; }
+  code = c; isHost = false;
+  $('homestatus').textContent = 'Conectando na sala ' + code + '…';
+  if (peer) peer.destroy();
+  peer = new Peer(peerOpts());
+  peer.on('open', () => connectHost());
+  peer.on('error', (e) => {
+    if (e.type === 'peer-unavailable') { $('homestatus').textContent = 'Sala não encontrada. Confira o código (o dono da sala precisa estar com a página aberta).'; setNet('Sala fechada'); }
+    else { $('homestatus').textContent = 'Erro de conexão: ' + e.type; setNet('Erro: ' + e.type); }
+  });
+  peer.on('disconnected', () => setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500));
+}
+function connectHost() {
+  hostConn = peer.connect(PREFIX + code, { reliable: true });
+  hostConn.on('open', () => { hostConn.send({ t: 'hello', key: myKey, name: myName() }); setNet('Conectado'); location.hash = code; });
+  hostConn.on('data', (m) => { if (m?.t === 'state') receive(m.v); else if (m?.t === 'err') toast(m.msg); });
+  hostConn.on('close', () => { setNet('Conexão caiu, tentando voltar…'); toast('Conexão com o dono da sala caiu'); setTimeout(() => { if (peer && !peer.destroyed) connectHost(); }, 2500); });
+}
+
+function send(a) { if (isHost) hostAct(myId, a); else if (hostConn?.open) hostConn.send({ t: 'act', a }); else toast('Sem conexão'); }
+
+// ---------- Tela ----------
+const lastSeen = { round: 0, phase: '' };
+function receive(v) {
+  view = v; myId = v.me;
+  if (!v.game) { renderLobby(v); show('lobby'); closeDlg(); return; }
+  renderGame(v); show('game');
+}
+
+function renderLobby(v) {
+  $('lcode').textContent = v.code;
+  const link = inviteLink(v.code);
+  $('linktext').textContent = link ? link.replace(/^https?:\/\//, '') : 'Mande o código pros amigos';
+  $('plist').innerHTML = v.seats.map((s) => `<li><span>${esc(s.name)}${s.id === v.me ? ' (você)' : ''}</span>${s.id === 'h' ? '<span class="tag">dono</span>' : ''}${s.bot ? '<span class="tag">robô</span>' : ''}${!s.on ? '<span class="tag">offline</span>' : ''}${isHost && s.id !== 'h' ? `<button class="sec" data-kick="${esc(s.id)}" aria-label="Tirar">✕</button>` : ''}</li>`).join('');
+  $('hostbtns').classList.toggle('hide', !isHost);
+  $('waithost').textContent = isHost ? (v.seats.length < 2 ? 'Mande o link pros amigos ou adicione robôs.' : '') : 'Esperando o dono da sala começar…';
+  for (const el of $('opts').querySelectorAll('select,input')) el.disabled = !isHost;
+  if (!isHost) { $('o-lives').value = v.opts.lives; $('o-max').value = v.opts.maxCards; $('o-blind').checked = v.opts.blindOne; $('o-restrict').checked = v.opts.dealerRestrict; }
+  $('start').disabled = v.seats.length < 2;
+}
+
+const nameOf = (id) => view.seats.find((s) => s.id === id)?.name || '?';
+function renderGame(v) {
+  const g = v.game, me = v.me;
+  $('ginfo').textContent = `Sala ${v.code} · Rodada ${g.round} · ${g.cards} carta${g.cards > 1 ? 's' : ''}`;
+  // assentos (todos menos eu, a partir de quem está depois de mim)
+  const ids = g.players.map((p) => p.id), i0 = ids.indexOf(me);
+  const order = ids.slice(i0 + 1).concat(ids.slice(0, Math.max(i0, 0))).filter((id) => id !== me);
+  const P = Object.fromEntries(g.players.map((p) => [p.id, p]));
+  const seatInfo = (id) => {
+    const p = P[id], b = g.bids[id], t = g.taken[id];
+    return { lv: p.lives > 0 ? '♥'.repeat(Math.min(p.lives, 10)) + (p.lives > 10 ? '+' : '') : 'fora', bt: p.lives > 0 && g.phase !== 'lobby' ? `pediu ${b ?? '–'} · fez ${t ?? 0}` : '' };
+  };
+  $('seats').innerHTML = order.map((id) => {
+    const p = P[id], si = seatInfo(id), st = view.seats.find((s) => s.id === id);
+    const h = g.hands[id], n = g.handCounts[id] || 0;
+    const mini = p.lives > 0 ? (h ? h.map((c) => cardHTML(c, 'sm')).join('') : Array.from({ length: Math.min(n, 8) }, () => cardHTML(null, 'sm')).join('')) : '';
+    return `<div class="seat ${g.turn === id ? 'turn' : ''} ${p.lives <= 0 ? 'dead' : ''}"><div class="nm">${esc(p.name)}${g.dealer === id ? '<span class="dealer">D</span>' : ''}${st && !st.on ? '<span class="tag">offline</span>' : ''}</div><div class="lv">${si.lv}</div><div class="bt">${si.bt}</div><div class="mini">${mini}</div></div>`;
+  }).join('');
+  // centro
+  $('vira').innerHTML = cardHTML(g.vira);
+  $('mani').textContent = 'Manilha: ' + g.manilha;
+  const shown = g.trick.length ? g.trick : (g.phase === 'roundEnd' || g.phase === 'over') ? (g.lastTrick?.cards || []) : [];
+  const win = g.trick.length ? (g.phase === 'trick' ? F.trickWinner(g.trick, g.manilha) : null) : g.lastTrick?.winner;
+  $('trick').innerHTML = shown.map((t) => `<figure class="${t.pid === win && (g.phase === 'trick' || !g.trick.length) ? 'win' : ''}">${cardHTML(t.card, F.rankOf(t.card) === g.manilha ? 'mani' : '')}<figcaption>${esc(P[t.pid].name)}</figcaption></figure>`).join('');
+  let msg = '';
+  const myTurn = g.turn === me;
+  if (g.phase === 'bid') msg = myTurn ? 'Sua vez de pedir quantas vai fazer' : `${nameOf(g.turn)} está pedindo…`;
+  else if (g.phase === 'play') msg = myTurn ? 'Sua vez de jogar' : `Vez de ${nameOf(g.turn)}`;
+  else if (g.phase === 'trick') msg = win ? `${nameOf(win)} leva` : 'Empatou! Ninguém leva';
+  else if (g.phase === 'roundEnd') msg = 'Fim da rodada';
+  else if (g.phase === 'over') msg = 'Fim de jogo';
+  $('tmsg').textContent = msg;
+  // eu
+  const mp = P[me];
+  $('mename').textContent = (mp?.name || '') + (g.dealer === me ? ' · você dá as cartas' : '');
+  $('mestat').textContent = mp ? (mp.lives > 0 ? `${'♥'.repeat(Math.min(mp.lives, 10))} · pediu ${g.bids[me] ?? '–'} · fez ${g.taken[me] ?? 0}` : 'Você está fora. Pode assistir.') : 'Assistindo';
+  const hand = g.hands[me];
+  const canPlay = g.phase === 'play' && myTurn;
+  if (mp && mp.lives > 0) {
+    if (v.game.blind) $('hand').innerHTML = cardHTML(null) + '<div class="status" style="align-self:center;max-width:22ch">Rodada de 1 carta: você vê a dos outros, não a sua.</div>';
+    else $('hand').innerHTML = (hand || []).slice().sort((a, b) => F.power(a, g.manilha) - F.power(b, g.manilha)).map((c) => cardHTML(c, (canPlay ? 'play ' : '') + (F.rankOf(c) === g.manilha ? 'mani' : '')).replace('<div', canPlay ? '<div tabindex="0" role="button"' : '<div')).join('');
+    if (canPlay && v.game.blind) $('hand').innerHTML = `<button id="playblind">Jogar minha carta</button>`;
+  } else $('hand').innerHTML = '';
+  $('bids').innerHTML = g.phase === 'bid' && myTurn ? Array.from({ length: g.cards + 1 }, (_, n) => `<button data-bid="${n}" ${v.game.forbidden === n ? 'disabled title="O último não pode fechar a soma"' : ''}>${n}</button>`).join('') : '';
+  // placar
+  const alive = g.players.slice().sort((a, b) => b.lives - a.lives);
+  $('score').innerHTML = '<tr><th>Jogador</th><th>Vidas</th><th>Pediu</th><th>Fez</th></tr>' + alive.map((p) => `<tr><td>${esc(p.name)}${p.id === me ? ' (você)' : ''}</td><td>${p.lives > 0 ? p.lives : 'fora'}</td><td>${g.bids[p.id] ?? '–'}</td><td>${p.lives > 0 ? g.taken[p.id] ?? 0 : '–'}</td></tr>`).join('');
+  $('log').innerHTML = view.chat.map((c) => `<p>${c.who ? `<b>${esc(c.who)}:</b> ` : ''}${esc(c.text)}</p>`).join('');
+  $('log').scrollTop = 1e6;
+  // janelas de fim de rodada / jogo
+  if (g.phase === 'roundEnd' && !(lastSeen.round === g.round && lastSeen.phase === 'roundEnd')) roundDialog(g);
+  if (g.phase === 'over' && lastSeen.phase !== 'over') overDialog(g);
+  if (g.phase === 'bid' && lastSeen.phase !== 'bid') closeDlg();
+  lastSeen.round = g.round; lastSeen.phase = g.phase;
+}
+
+function resultTable(g, row) {
+  return '<table><tr><th>Jogador</th><th>Pediu</th><th>Fez</th><th>Vidas</th></tr>' + Object.entries(row.res).map(([id, r]) => {
+    const p = g.players.find((x) => x.id === id);
+    return `<tr><td>${esc(p.name)}</td><td>${r.bid}</td><td>${r.took}</td><td class="${r.lost ? 'lost' : 'ok'}">${r.lost ? '−' + r.lost : '✓'} → ${p.lives > 0 ? p.lives : 'fora'}</td></tr>`;
+  }).join('') + '</table>';
+}
+function dlg(title, body, actions) {
+  $('dlgt').textContent = title; $('dlgb').innerHTML = body; $('dlga').innerHTML = actions;
+  const d = $('dlg'); if (!d.open) d.showModal();
+}
+function closeDlg() { const d = $('dlg'); if (d.open) d.close(); }
+function roundDialog(g) {
+  dlg(`Fim da rodada ${g.round}`, resultTable(g, g.history.at(-1)), (isHost ? '<button id="nextround">Próxima rodada</button>' : '<span class="status">A próxima começa sozinha em instantes…</span>') + '<button class="sec" id="dlgclose">Ver mesa</button>');
+}
+function overDialog(g) {
+  const w = (g.winners || []).map((id) => g.players.find((p) => p.id === id).name);
+  dlg(w.length === 1 ? `${w[0]} venceu!` : `Empate: ${w.join(', ')}`, resultTable(g, g.history.at(-1)), (isHost ? '<button id="newgame">Nova partida</button>' : '<span class="status">Esperando o dono da sala…</span>') + '<button class="sec" id="dlgclose">Fechar</button>');
+}
+
+// ---------- Eventos ----------
+$('homeform').addEventListener('submit', (e) => e.preventDefault());
+$('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (invited) guestJoin($('joincode').value); else hostCreate(); } });
+$('create').addEventListener('click', hostCreate);
+$('join').addEventListener('click', () => guestJoin($('joincode').value));
+$('joincode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); guestJoin($('joincode').value); } });
+$('addbot').addEventListener('click', () => {
+  if (H.seats.length >= 10) return;
+  const names = ['Zé Robô', 'Dona Bina', 'Tio Byte', 'Chip', 'Robervaldo', 'Bitinha', 'Neurônio', 'Pixel', 'Sr. Silício'];
+  const used = new Set(H.seats.map((s) => s.name));
+  H.seats.push({ id: 'b' + Math.random().toString(36).slice(2, 7), name: names.find((n) => !used.has(n)) || 'Robô', bot: true });
+  hostBroadcast();
+});
+$('plist').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-kick]')?.dataset.kick; if (!id || !isHost) return;
+  const c = H.conns[id]; if (c) { c.send({ t: 'err', msg: 'Você foi retirado da sala.' }); delete H.conns[id]; setTimeout(() => c.close(), 300); }
+  H.seats = H.seats.filter((s) => s.id !== id); hostBroadcast();
+});
+$('start').addEventListener('click', hostStart);
+$('opts').addEventListener('change', () => { if (isHost) hostBroadcast(); });
+$('copylink').addEventListener('click', async () => {
+  const link = inviteLink(code);
+  const txt = link ? `Bora jogar Fodinha? Entra na sala ${code}: ${link}` : `Bora jogar Fodinha? Código da sala: ${code}`;
+  try { await navigator.clipboard.writeText(txt); toast('Convite copiado! Manda no grupo.'); } catch { toast(txt); }
+});
+$('bids').addEventListener('click', (e) => { const b = e.target.closest('[data-bid]'); if (b) send({ type: 'bid', n: +b.dataset.bid }); });
+function playFromEl(el) { const c = el?.dataset.c; if (c) send({ type: 'play', card: c }); }
+$('hand').addEventListener('click', (e) => {
+  if (e.target.id === 'playblind') { send({ type: 'play', card: '?' }); return; }
+  const el = e.target.closest('.card.play'); if (el) playFromEl(el);
+});
+$('hand').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.card.play')) { e.preventDefault(); playFromEl(e.target); } });
+$('dlga').addEventListener('click', (e) => {
+  if (e.target.id === 'nextround') hostNextRound();
+  else if (e.target.id === 'newgame') { closeDlg(); hostNewGame(); }
+  else if (e.target.id === 'dlgclose') closeDlg();
+});
+$('chatform').addEventListener('submit', (e) => {
+  e.preventDefault(); const t = $('chatin').value.trim(); if (!t) return; $('chatin').value = '';
+  if (isHost) { addChat(H.seats[0].name, t.slice(0, 120)); hostBroadcast(); } else if (hostConn?.open) hostConn.send({ t: 'chat', text: t });
+});
+window.addEventListener('beforeunload', (e) => { if (isHost && H.seats.some((s) => !s.bot && s.id !== 'h')) { e.preventDefault(); e.returnValue = ''; } });
+
+// Link de convite: #CODIGO
+const h = location.hash.replace('#', '').toUpperCase();
+var invited = false;
+if (/^[A-Z0-9]{5}$/.test(h)) { $('joincode').value = h; $('create').classList.add('sec'); $('join').classList.remove('sec'); $('homestatus').textContent = 'Você foi convidado para a sala ' + h + '. Digite seu nome e clique em Entrar.'; invited = true; }
+}
+</script>
+</body>
+</html>
