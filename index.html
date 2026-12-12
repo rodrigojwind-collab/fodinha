@@ -71,25 +71,32 @@ input,select{min-height:44px;font-size:16px;padding:0 12px;border-radius:12px;bo
 /* Mesa */
 #table{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
 @media(max-width:900px){#table{grid-template-columns:1fr}}
-.seats{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-.seat{background:rgba(0,0,0,.25);border-radius:14px;padding:8px 12px;min-width:130px;border:2px solid transparent;text-align:center}
-.seat.turn{border-color:var(--acc);box-shadow:0 0 0 4px rgba(255,207,63,.25)}
+.turnbar{margin:4px 0 12px;padding:12px 16px;border-radius:14px;text-align:center;font-weight:800;font-size:clamp(18px,3.4vw,24px);background:var(--acc);color:#2a1a00;line-height:1.2}
+.turnbar.mine{background:#e0344a;color:#fff;animation:pulse 1.6s infinite}
+.turnbar.idle{background:rgba(0,0,0,.25);color:var(--ink)}
+.tablewrap{position:relative;width:100%;aspect-ratio:16/10;max-height:560px;margin:10px auto 0}
+.felt{position:absolute;inset:11% 9%;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#1f8a5a,#0f5a3a 70%);border:12px solid var(--wood);box-shadow:inset 0 0 40px rgba(0,0,0,.45),0 10px 30px rgba(0,0,0,.4);display:grid;place-items:center}
+.center{display:grid;gap:8px;justify-items:center;padding:8px}
+.trick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.trick figure{margin:0;text-align:center;font-size:12px;color:var(--mut)}
+.trick figure.win .card{transform:translateY(-6px);box-shadow:0 0 0 4px var(--acc),0 10px 18px rgba(0,0,0,.4)}
+.msg{text-align:center;font-weight:800;font-size:15px;min-height:20px;color:var(--mut)}
+.seat{position:absolute;transform:translate(-50%,-50%);background:#0b3a26;border-radius:14px;padding:6px 10px;min-width:96px;max-width:150px;border:2px solid rgba(255,255,255,.15);text-align:center;box-shadow:0 6px 14px rgba(0,0,0,.35);transition:transform .2s;z-index:1}
+.seat.turn{background:var(--acc);color:#2a1a00;border-color:#fff;transform:translate(-50%,-50%) scale(1.12);z-index:2;animation:glow 1.4s infinite}
+.seat.turn .lv,.seat.turn .bt{color:#5a3a00}
+.seat.turn::before{content:'VEZ';position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:#e0344a;color:#fff;font-size:11px;font-weight:800;padding:1px 8px;border-radius:99px}
+.seat.mine{border-color:var(--acc)}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(255,207,63,.7)}50%{box-shadow:0 0 0 10px rgba(255,207,63,0)}}
 .seat.dead{opacity:.4}
-.seat .nm{font-weight:800;display:flex;gap:6px;justify-content:center;align-items:center}
-.seat .lv{color:#ff8a98;letter-spacing:1px;font-size:14px}
-.seat .bt{font-size:13px;color:var(--mut)}
-.seat .mini{display:flex;justify-content:center;margin-top:4px;min-height:48px}
-.seat .mini .card{margin-left:-20px}.seat .mini .card:first-child{margin-left:0}
-.dealer{background:var(--acc);color:#2a1a00;border-radius:99px;font-size:11px;padding:0 6px;font-weight:800}
-.center{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:center;margin:22px 0;padding:18px;border-radius:24px;border:2px dashed rgba(255,255,255,.18);min-height:180px}
-.vira{text-align:center;font-size:13px;color:var(--mut)}
+.seat .nm{font-weight:800;display:flex;gap:4px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:15px}
+.seat .lv{color:#ff8a98;letter-spacing:1px;font-size:12px}
+.seat .bt{font-size:12px;color:var(--mut)}
+.seat .mini{display:flex;justify-content:center;margin-top:3px}
+.seat .mini .card{margin-left:-22px}.seat .mini .card:first-child{margin-left:0}
+.me.turn{box-shadow:0 0 0 3px #e0344a}
 .legend{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:6px;text-align:center;color:var(--mut)}.legend .card{margin:0 auto}.legend small{display:block;font-size:11px;line-height:1.2;margin-top:2px}.legend div:nth-child(5) small{color:var(--acc)}
 .trick figure.x .card{opacity:.35;filter:grayscale(1)}
-@media(max-width:600px){.center{grid-template-columns:1fr}}
-.trick{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
-.trick figure{margin:0;text-align:center;font-size:13px;color:var(--mut)}
-.trick figure.win .card{transform:translateY(-8px);box-shadow:0 0 0 4px var(--acc),0 10px 18px rgba(0,0,0,.4)}
-.msg{text-align:center;font-weight:800;font-size:18px;min-height:28px}
+@media(max-width:600px){.tablewrap{aspect-ratio:3/4;max-height:none}.felt{inset:12% 13%}.seat{min-width:78px;max-width:110px;padding:5px 6px}.seat .nm{font-size:13px}.card.sm{width:28px;height:40px}.seat .mini .card{margin-left:-18px}}
 .me{background:rgba(0,0,0,.25);border-radius:18px;padding:14px}
 .me .hd{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center}
 .hand{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0;min-height:96px}
@@ -198,11 +205,12 @@ body{padding-bottom:84px}
   <div class="wrap">
     <div id="table">
       <div>
-        <div class="seats" id="seats"></div>
-        <div class="center">
-          <div><div class="trick" id="trick"></div><div class="msg" id="tmsg"></div></div>
+        <div class="turnbar" id="turnbar" role="status" aria-live="polite"></div>
+        <div class="tablewrap">
+          <div class="felt"><div class="center"><div class="trick" id="trick"></div><div class="msg" id="tmsg"></div></div></div>
+          <div id="seats"></div>
         </div>
-        <div class="me">
+        <div class="me" id="mebox">
           <div class="hd"><strong id="mename"></strong><span id="mestat" class="status"></span></div>
           <div class="hand" id="hand"></div>
           <div class="bids" id="bids"></div>
@@ -537,7 +545,7 @@ $('fan').innerHTML = ['4o', '7o', 'Ae', '7c', '4p'].map((c, i) => cardHTML(c).re
 
 function inviteLink(c) { return location.protocol.startsWith('http') ? location.origin + location.pathname + '#' + c : ''; }
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hide'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hide'), 3200); }
-function show(id) { for (const s of ['home', 'lobby', 'game']) $(s).classList.toggle('hide', s !== id); }
+function show(id) { if ($(id).classList.contains('hide')) scrollTo(0, 0); for (const s of ['home', 'lobby', 'game']) $(s).classList.toggle('hide', s !== id); }
 function setNet(t) { $('netstatus').textContent = t; $('netstatus2').textContent = t; }
 
 // ---------- Estado compartilhado ----------
@@ -761,6 +769,7 @@ function closeRoom(msg, myMsg) {
 }
 function goHome(msg) {
   micOff(); for (const id in V.audios) dropAudio(id);
+  $('voice').classList.add('hide');
   isHost = false; hostConn = null; view = null; lastSeen.phase = ''; lastSeen.round = 0;
   Object.assign(H, { seats: [], conns: {}, game: null, chat: [], rematch: null });
   if (peer) { const p = peer; peer = null; try { p.destroy(); } catch {} }
@@ -850,19 +859,20 @@ const nameOf = (id) => view.seats.find((s) => s.id === id)?.name || '?';
 function renderGame(v) {
   const g = v.game, me = v.me;
   $('ginfo').textContent = `${v.roomName || v.code} · Rodada ${g.round} · ${g.cards} carta${g.cards > 1 ? 's' : ''}`;
-  // assentos (todos menos eu, a partir de quem está depois de mim)
-  const ids = g.players.map((p) => p.id), i0 = ids.indexOf(me);
-  const order = ids.slice(i0 + 1).concat(ids.slice(0, Math.max(i0, 0))).filter((id) => id !== me);
+  // assentos em volta da mesa: eu embaixo, os outros na ordem do jogo
+  const ids = g.players.map((p) => p.id), i0 = Math.max(ids.indexOf(me), 0);
+  const ring = ids.slice(i0).concat(ids.slice(0, i0));
   const P = Object.fromEntries(g.players.map((p) => [p.id, p]));
-  const seatInfo = (id) => {
-    const p = P[id], b = g.bids[id], t = g.taken[id];
-    return { lv: p.lives > 0 ? '♥'.repeat(Math.min(p.lives, 10)) + (p.lives > 10 ? '+' : '') : 'fora', bt: p.lives > 0 && g.phase !== 'lobby' ? `pediu ${b ?? '–'} · fez ${t ?? 0}` : '' };
-  };
-  $('seats').innerHTML = order.map((id) => {
-    const p = P[id], si = seatInfo(id), st = view.seats.find((s) => s.id === id);
+  const narrow = innerWidth <= 600;
+  $('seats').innerHTML = ring.map((id, k) => {
+    const p = P[id], st = view.seats.find((s) => s.id === id), isMe = id === me;
+    const a = Math.PI / 2 + (k * 2 * Math.PI) / ring.length;
+    const x = 50 + (narrow ? 38 : 42) * Math.cos(a), y = 50 + (narrow ? 39 : 37) * Math.sin(a);
     const h = g.hands[id], n = g.handCounts[id] || 0;
-    const mini = p.lives > 0 ? (h ? h.map((c) => cardHTML(c, 'sm')).join('') : Array.from({ length: Math.min(n, 8) }, () => cardHTML(null, 'sm')).join('')) : '';
-    return `<div class="seat ${g.turn === id ? 'turn' : ''} ${p.lives <= 0 ? 'dead' : ''}"><div class="nm">${esc(p.name)}${g.dealer === id ? '<span class="dealer">D</span>' : ''}${st && !st.on ? '<span class="tag">offline</span>' : ''}${st?.mic ? '<span class="tag talk">falando</span>' : ''}</div><div class="lv">${si.lv}</div><div class="bt">${si.bt}</div><div class="mini">${mini}</div></div>`;
+    const mini = isMe || p.lives <= 0 ? '' : (h ? h.map((c) => cardHTML(c, 'sm')).join('') : Array.from({ length: Math.min(n, 6) }, () => cardHTML(null, 'sm')).join(''));
+    const lv = p.lives > 0 ? '♥'.repeat(Math.min(p.lives, 10)) : 'fora';
+    const bt = p.lives > 0 ? `pediu ${g.bids[id] ?? '–'} · fez ${g.taken[id] ?? 0}` : '';
+    return `<div class="seat ${g.turn === id ? 'turn' : ''} ${isMe ? 'mine' : ''} ${p.lives <= 0 ? 'dead' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><div class="nm">${esc(isMe ? 'Você' : p.name)}${g.dealer === id ? '<span class="dealer">D</span>' : ''}${st && !st.on ? '<span class="tag">offline</span>' : ''}${st?.mic ? '<span class="tag talk">falando</span>' : ''}</div><div class="lv">${lv}</div><div class="bt">${bt}</div>${mini ? `<div class="mini">${mini}</div>` : ''}</div>`;
   }).join('');
   // centro
   $('gamerule').textContent = 'Da mais fraca pra mais forte. A Fodinha só mata o Zap. ' + (g.opts.tieRule === 'suit' ? 'Cartas iguais: ganha o naipe maior (♦ < ♠ < ♥ < ♣).' : 'Cartas iguais se anulam em pares.');
@@ -873,12 +883,18 @@ function renderGame(v) {
   $('trick').innerHTML = shown.map((t, i) => `<figure class="${gone.has(i) ? 'x' : ''} ${t.pid === win && (g.phase === 'trick' || !g.trick.length) ? 'win' : ''}">${cardHTML(t.card, F.isSpecial(t.card) ? 'mani' : '')}<figcaption>${esc(P[t.pid].name)}${gone.has(i) ? ' · anulou' : ''}</figcaption></figure>`).join('');
   let msg = '';
   const myTurn = g.turn === me;
-  if (g.phase === 'bid') msg = myTurn ? 'Sua vez de pedir quantas vai fazer' : `${nameOf(g.turn)} está pedindo…`;
-  else if (g.phase === 'play') msg = myTurn ? 'Sua vez de jogar' : `Vez de ${nameOf(g.turn)}`;
-  else if (g.phase === 'trick') msg = win ? `${nameOf(win)} leva` : 'Empatou! Ninguém leva';
+  if (g.phase === 'bid') msg = `Vez de ${nameOf(g.turn)}: está pedindo`;
+  else if (g.phase === 'play') msg = `Vez de ${nameOf(g.turn)}: está jogando`;
+  else if (g.phase === 'trick') msg = win ? `${nameOf(win)} levou a vaza` : 'Empatou! Ninguém leva';
   else if (g.phase === 'roundEnd') msg = 'Fim da rodada';
   else if (g.phase === 'over') msg = 'Fim de jogo';
-  $('tmsg').textContent = msg;
+  $('tmsg').textContent = g.phase === 'trick' || g.phase === 'roundEnd' || g.phase === 'over' ? '' : (g.cards === 1 && g.opts.blindOne ? 'Carta na testa' : '');
+  const tb = $('turnbar');
+  tb.textContent = myTurn ? (g.phase === 'bid' ? 'SUA VEZ! Quantas você vai fazer?' : 'SUA VEZ! Escolha uma carta') : msg;
+  tb.className = 'turnbar ' + (myTurn ? 'mine' : (g.phase === 'bid' || g.phase === 'play') ? '' : 'idle');
+  $('mebox').classList.toggle('turn', myTurn);
+  if (myTurn && lastSeen.turnKey !== g.round + g.phase + g.turn + (g.handCounts[me] || 0)) { try { navigator.vibrate?.(200); } catch {} }
+  lastSeen.turnKey = myTurn ? g.round + g.phase + g.turn + (g.handCounts[me] || 0) : '';
   // eu
   const mp = P[me];
   $('mename').textContent = (mp?.name || '') + (g.dealer === me ? ' · você dá as cartas' : '');
@@ -973,6 +989,7 @@ $('dlga').addEventListener('click', (e) => {
   else if (e.target.id === 'leaveok') { closeDlg(); leaveRoom(); }
   else if (e.target.id === 'dlgclose') closeDlg();
 });
+addEventListener('resize', () => { clearTimeout(window.rz); window.rz = setTimeout(() => { if (view?.game) renderGame(view); }, 150); });
 $('mic').addEventListener('click', () => (V.stream ? micOff() : micOn()));
 $('unmute').addEventListener('click', () => { for (const a of Object.values(V.audios)) a.play().catch(() => {}); $('unmute').classList.add('hide'); });
 window.addEventListener('beforeunload', (e) => { if (isHost && H.seats.some((s) => !s.bot && s.id !== myId)) { e.preventDefault(); e.returnValue = ''; } });
