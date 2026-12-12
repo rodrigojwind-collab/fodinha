@@ -127,6 +127,36 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(224,52,74,.6)}50%{box-shadow:0 0 0 12px rgba(224,52,74,0)}}
 .tag.talk{background:#e0344a;color:#fff}
 body{padding-bottom:84px}
+#gtools{display:none}
+.fsbtn{padding:0 12px;display:inline-flex;align-items:center}
+@media (max-width:600px),(max-height:500px){#miclbl{display:none}#mic{width:56px;padding:0;justify-content:center}#voice{right:10px;bottom:10px}}
+/* Celular deitado: mesa a esquerda, vez e mao a direita, tudo numa tela */
+@media (orientation:landscape) and (max-height:500px){
+  body:has(#game:not(.hide)){padding-bottom:0;overflow:hidden}
+  #game .top{display:none}
+  #game .wrap{padding:6px 8px;max-width:none}
+  #table{display:block;height:calc(100dvh - 12px)}
+  #table>.side{display:none}
+  #table>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,38%);grid-template-rows:auto minmax(0,1fr);gap:6px 10px;height:100%}
+  .tablewrap{grid-column:1;grid-row:1/3;aspect-ratio:auto;height:100%;max-height:none;margin:0}
+  .turnbar{grid-column:2;grid-row:1;margin:44px 0 0;padding:8px 10px;font-size:15px}
+  .me{grid-column:2;grid-row:2;overflow:auto;padding:8px 10px;min-height:0}
+  .me .hd{font-size:13px}
+  .hand{gap:5px;margin:6px 0;min-height:0}
+  .hand .card{width:58px;height:84px;font-size:16px}
+  .hand .card.play:hover{transform:translateY(-6px)}
+  .bids button{min-width:44px;padding:0 10px}
+  .felt{inset:13% 11%;border-width:8px}
+  .seat{min-width:74px;max-width:120px;padding:3px 6px;border-radius:10px}
+  .seat .nm{font-size:12px}.seat .lv,.seat .bt{font-size:10px}
+  .seat .mini .card{margin-left:-18px}
+  .card.sm{width:24px;height:34px;font-size:10px}
+  .trick .card{width:40px;height:58px;font-size:12px}
+  .trick figure{font-size:10px}
+  #gtools{display:flex;gap:6px;position:fixed;top:6px;right:8px;z-index:7}
+  #gtools button{min-height:38px;padding:0 10px;font-size:14px}
+  #voice{bottom:8px;right:8px}
+}
 .rules{font-size:14px;color:var(--mut)}.rules li{margin:2px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -201,7 +231,8 @@ body{padding-bottom:84px}
 </section>
 
 <section id="game" class="hide">
-  <div class="top"><span class="brand">Fodinha</span><span class="status" id="ginfo"></span><span class="status" id="netstatus2"></span><button class="sec leave">Sair</button></div>
+  <div class="top"><span class="brand">Fodinha</span><span class="status" id="ginfo"></span><span class="status" id="netstatus2"></span><span class="row"><button class="sec fsbtn" aria-label="Tela cheia"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" width="20" height="20"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button><button class="sec leave">Sair</button></span></div>
+  <div id="gtools"><button class="sec fsbtn" aria-label="Tela cheia"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" width="20" height="20"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button><button class="sec" id="scorebtn">Placar</button><button class="sec leave">Sair</button></div>
   <div class="wrap">
     <div id="table">
       <div>
@@ -230,7 +261,7 @@ body{padding-bottom:84px}
 <dialog id="dlg"><h2 id="dlgt"></h2><div id="dlgb"></div><div class="row" style="margin-top:16px;justify-content:flex-end" id="dlga"></div></dialog>
 <div id="voice" class="hide">
   <button class="sec hide" id="unmute">Ativar som da sala</button>
-  <button id="mic" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg><span id="miclbl">Falar com a sala</span></button>
+  <button id="mic" aria-pressed="false" aria-label="Falar com a sala"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg><span id="miclbl">Falar com a sala</span></button>
 </div>
 <div class="toast hide" id="toast"></div>
 
@@ -989,6 +1020,16 @@ $('dlga').addEventListener('click', (e) => {
   else if (e.target.id === 'leaveok') { closeDlg(); leaveRoom(); }
   else if (e.target.id === 'dlgclose') closeDlg();
 });
+// Tela cheia (como video no YouTube) e trava deitado quando o celular deixa
+const fsOk = !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+for (const b of document.querySelectorAll('.fsbtn')) { if (!fsOk) b.classList.add('hide'); b.addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    try { await screen.orientation?.lock?.('landscape'); } catch {}
+  } catch { toast('Seu navegador não deixou abrir em tela cheia.'); }
+}); }
+$('scorebtn').addEventListener('click', () => dlg('Placar', $('score').outerHTML.replace('id="score"', '') + '<h2 style="font-size:18px;margin:14px 0 4px">Manilhas</h2>' + $('vira').outerHTML.replace('id="vira"', '') + '<p class="status">' + esc($('gamerule').textContent) + '</p>', '<button class="sec" id="dlgclose">Voltar pra mesa</button>'));
 addEventListener('resize', () => { clearTimeout(window.rz); window.rz = setTimeout(() => { if (view?.game) renderGame(view); }, 150); });
 $('mic').addEventListener('click', () => (V.stream ? micOff() : micOn()));
 $('unmute').addEventListener('click', () => { for (const a of Object.values(V.audios)) a.play().catch(() => {}); $('unmute').classList.add('hide'); });
