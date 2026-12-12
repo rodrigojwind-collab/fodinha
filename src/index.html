@@ -134,6 +134,7 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
           <label class="pick">Jogadores <select id="c-players"></select></label>
           <label class="pick">Vidas <select id="c-lives"></select></label>
         </div>
+        <label class="pick">Regra <select id="c-rule"><option value="cancel">Tradicional (iguais se anulam)</option><option value="suit">Naipe maior desempata</option></select></label>
         <button type="button" id="create">Criar sala</button>
         <div class="or">ou entre numa sala que já existe</div>
         <div class="row">
@@ -177,7 +178,7 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
           <li>Baralho de 28 cartas: J Q K A 2 3, mais as manilhas.</li>
           <li>Manilhas, da mais fraca pra mais forte: 7 de ouros, Espadilha (A de espadas), 7 de copas e Zap (4 de paus).</li>
           <li>Fodinha (4 de ouros) é a carta mais fraca, mas mata o Zap.</li>
-          <li>Cartas iguais se anulam em pares: a 1ª e a 2ª saem, uma 3ª igual vale.</li>
+          <li id="rule-tie">Cartas iguais se anulam em pares: a 1ª e a 2ª saem, uma 3ª igual vale.</li>
           <li>1ª rodada com 1 carta na testa. Depois sobe 1 carta por rodada até o máximo e desce.</li>
           <li>Perde 1 vida por vaza de diferença entre o pedido e o feito.</li>
         </ul>
@@ -271,7 +272,7 @@ function hostCreate() {
   const rn = $('roomname').value.trim().slice(0, 24);
   code = slug(rn); if (code.length < 3) { $('roomname').focus(); toast('Dê um nome pra sala (pelo menos 3 letras)'); return; }
   myId = sid();
-  Object.assign(H, { roomName: rn, cap: +$('c-players').value, lives: +$('c-lives').value, hostId: myId, game: null, chat: [], conns: {}, rematch: null });
+  Object.assign(H, { tieRule: $('c-rule').value, roomName: rn, cap: +$('c-players').value, lives: +$('c-lives').value, hostId: myId, game: null, chat: [], conns: {}, rematch: null });
   H.seats = [{ id: myId, key: myKey, name, bot: false, human: true, on: true }];
   $('homestatus').textContent = 'Abrindo sala…';
   openHostPeer(false);
@@ -341,7 +342,7 @@ function seatLeft(s, byChoice) {
 }
 function addChat(who, text) { H.chat.push({ who, text }); if (H.chat.length > 40) H.chat.shift(); }
 
-function readOpts() { return { lives: H.lives, maxCards: 0, blindOne: $('o-blind').checked, dealerRestrict: $('o-restrict').checked }; }
+function readOpts() { return { lives: H.lives, tieRule: H.tieRule || 'cancel', maxCards: 0, blindOne: $('o-blind').checked, dealerRestrict: $('o-restrict').checked }; }
 function hostStart() {
   if (H.seats.length < H.cap) { toast(`Faltam ${H.cap - H.seats.length} jogador(es). Espere ou adicione robôs.`); return; }
   H.rematch = null;
@@ -454,7 +455,7 @@ function becomeHost(snap, you) {
   // Sou o novo dono: carrego a mesa e reabro a sala com o mesmo nome.
   closeDlg(); lastSeen.phase = '';
   myId = you; isHost = true; hostConn = null;
-  Object.assign(H, { seats: snap.seats, game: snap.game, chat: snap.chat, cap: snap.cap, lives: snap.lives, roomName: snap.roomName, hostId: you, conns: {}, rematch: snap.rematch });
+  Object.assign(H, { seats: snap.seats, game: snap.game, chat: snap.chat, cap: snap.cap, lives: snap.lives, tieRule: snap.opts.tieRule, roomName: snap.roomName, hostId: you, conns: {}, rematch: snap.rematch });
   $('o-blind').checked = snap.opts.blindOne; $('o-restrict').checked = snap.opts.dealerRestrict;
   for (const s of H.seats) {
     if (s.id === you) { s.on = true; s.bot = false; continue; }
@@ -546,7 +547,8 @@ function renderLobby(v) {
   $('hostbtns').classList.toggle('hide', !isHost);
   const full = v.seats.length >= v.cap, maxC = Math.floor(F.DECK_SIZE / v.cap);
   $('waithost').textContent = `${v.seats.length} de ${v.cap} jogadores. ` + (isHost ? (full ? 'Mesa completa, pode começar!' : 'Mande o link pros amigos ou complete com robôs.') : 'Esperando o dono da sala começar…');
-  $('optsinfo').textContent = `${v.cap} jogadores · ${v.opts.lives} vida${v.opts.lives > 1 ? 's' : ''} · até ${maxC} carta${maxC > 1 ? 's' : ''} por rodada`;
+  $('optsinfo').textContent = `${v.cap} jogadores · ${v.opts.lives} vida${v.opts.lives > 1 ? 's' : ''} · até ${maxC} carta${maxC > 1 ? 's' : ''} por rodada · ${v.opts.tieRule === 'suit' ? 'naipe maior desempata' : 'tradicional'}`;
+  $('rule-tie').textContent = v.opts.tieRule === 'suit' ? 'Cartas iguais desempatam pelo naipe: ouros < espadas < copas < paus.' : 'Cartas iguais se anulam em pares: a 1ª e a 2ª saem, uma 3ª igual vale.';
   for (const el of $('opts').querySelectorAll('select,input')) el.disabled = !isHost;
   if (!isHost) { $('o-blind').checked = v.opts.blindOne; $('o-restrict').checked = v.opts.dealerRestrict; }
   $('start').disabled = !full; $('addbot').disabled = full;
@@ -573,8 +575,8 @@ function renderGame(v) {
   // centro
   if (!$('vira').childElementCount) $('vira').innerHTML = F.MANILHAS.concat([F.FODINHA]).map((c) => `<div title="${F.MANILHA_NAME[c]}">${cardHTML(c, 'sm')}<small>${['7♦', 'Espadilha', '7♥', 'Zap', 'Fodinha'][F.MANILHAS.concat([F.FODINHA]).indexOf(c)]}</small></div>`).join('');
   const shown = g.trick.length ? g.trick : (g.phase === 'roundEnd' || g.phase === 'over') ? (g.lastTrick?.cards || []) : [];
-  const win = g.trick.length ? (g.phase === 'trick' ? F.trickWinner(g.trick) : null) : g.lastTrick?.winner;
-  const gone = F.cancelled(shown);
+  const win = g.trick.length ? (g.phase === 'trick' ? F.trickWinner(g.trick, g.opts) : null) : g.lastTrick?.winner;
+  const gone = F.cancelled(shown, g.opts);
   $('trick').innerHTML = shown.map((t, i) => `<figure class="${gone.has(i) ? 'x' : ''} ${t.pid === win && (g.phase === 'trick' || !g.trick.length) ? 'win' : ''}">${cardHTML(t.card, F.isSpecial(t.card) ? 'mani' : '')}<figcaption>${esc(P[t.pid].name)}${gone.has(i) ? ' · anulou' : ''}</figcaption></figure>`).join('');
   let msg = '';
   const myTurn = g.turn === me;
@@ -592,7 +594,7 @@ function renderGame(v) {
   const canPlay = g.phase === 'play' && myTurn;
   if (mp && mp.lives > 0) {
     if (v.game.blind) $('hand').innerHTML = cardHTML(null) + '<div class="status" style="align-self:center;max-width:22ch">Rodada de 1 carta: você vê a dos outros, não a sua.</div>';
-    else $('hand').innerHTML = (hand || []).slice().sort((a, b) => F.power(a) - F.power(b)).map((c) => cardHTML(c, (canPlay ? 'play ' : '') + (F.isSpecial(c) ? 'mani' : '')).replace('<div', canPlay ? '<div tabindex="0" role="button"' : '<div')).join('');
+    else $('hand').innerHTML = (hand || []).slice().sort((a, b) => F.power(a, g.opts) - F.power(b, g.opts)).map((c) => cardHTML(c, (canPlay ? 'play ' : '') + (F.isSpecial(c) ? 'mani' : '')).replace('<div', canPlay ? '<div tabindex="0" role="button"' : '<div')).join('');
     if (canPlay && v.game.blind) $('hand').innerHTML = `<button id="playblind">Jogar minha carta</button>`;
   } else $('hand').innerHTML = '';
   $('bids').innerHTML = g.phase === 'bid' && myTurn ? Array.from({ length: g.cards + 1 }, (_, n) => `<button data-bid="${n}" ${v.game.forbidden === n ? 'disabled title="O último não pode fechar a soma"' : ''}>${n}</button>`).join('') : '';

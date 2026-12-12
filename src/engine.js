@@ -9,7 +9,7 @@
   const SUIT_SYM = { o: '♦', e: '♠', c: '♥', p: '♣' };
   const SUIT_NAME = { o: 'ouros', e: 'espadas', c: 'copas', p: 'paus' };
 
-  const DEFAULTS = { lives: 5, maxCards: 0, blindOne: true, dealerRestrict: true };
+  const DEFAULTS = { lives: 5, maxCards: 0, blindOne: true, dealerRestrict: true, tieRule: 'cancel' };
 
   function newDeck() {
     const d = [];
@@ -29,17 +29,20 @@
   const suitOf = (c) => c.slice(-1);
   const isSpecial = (c) => c === FODINHA || MANILHAS.includes(c);
   // Força da carta. A Fodinha é a mais fraca de todas, mas mata o Zap.
-  function power(card) {
+  // Regra 'suit' (naipe maior desempata): cartas iguais desempatam por ouros < espadas < copas < paus.
+  function power(card, opts) {
     if (card === FODINHA) return -1;
     const m = MANILHAS.indexOf(card);
     if (m >= 0) return 100 + m;
-    return RANKS.indexOf(rankOf(card));
+    const r = RANKS.indexOf(rankOf(card));
+    return opts && opts.tieRule === 'suit' ? r + SUITS.indexOf(suitOf(card)) / 10 : r;
   }
 
   // Cartas iguais se anulam em pares, na ordem em que foram jogadas
   // (a 1ª e a 2ª se anulam; uma 3ª igual vale).
-  function cancelled(trick) {
+  function cancelled(trick, opts) {
     const out = new Set(), open = {};
+    if (opts && opts.tieRule === 'suit') return out;
     trick.forEach((t, i) => {
       if (isSpecial(t.card)) return;
       const r = rankOf(t.card);
@@ -49,13 +52,13 @@
     return out;
   }
 
-  function trickWinner(trick) {
-    const gone = cancelled(trick);
+  function trickWinner(trick, opts) {
+    const gone = cancelled(trick, opts);
     const rest = trick.filter((_, i) => !gone.has(i));
     if (!rest.length) return null; // tudo se anulou: ninguém leva
     const hasZap = rest.some((t) => t.card === ZAP), fod = rest.find((t) => t.card === FODINHA);
     if (hasZap && fod) return fod.pid; // Fodinha mata o Zap
-    return rest.reduce((a, b) => (power(b.card) > power(a.card) ? b : a)).pid;
+    return rest.reduce((a, b) => (power(b.card, opts) > power(a.card, opts) ? b : a)).pid;
   }
 
   function alive(s) {
@@ -175,7 +178,7 @@
   // Fecha a vaza (o host chama depois de mostrar as cartas por um instante)
   function closeTrick(s) {
     if (s.phase !== 'trick') return s;
-    const w = trickWinner(s.trick);
+    const w = trickWinner(s.trick, s.opts);
     if (w) s.taken[w] += 1;
     s.lastTrick = { cards: s.trick, winner: w };
     const leader = w || s.leader;
