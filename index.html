@@ -81,9 +81,9 @@ input,select{min-height:44px;font-size:16px;padding:0 12px;border-radius:12px;bo
 .seat .mini{display:flex;justify-content:center;margin-top:4px;min-height:48px}
 .seat .mini .card{margin-left:-20px}.seat .mini .card:first-child{margin-left:0}
 .dealer{background:var(--acc);color:#2a1a00;border-radius:99px;font-size:11px;padding:0 6px;font-weight:800}
-.center{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center;margin:22px 0;padding:18px;border-radius:24px;border:2px dashed rgba(255,255,255,.18);min-height:180px}
+.center{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:center;margin:22px 0;padding:18px;border-radius:24px;border:2px dashed rgba(255,255,255,.18);min-height:180px}
 .vira{text-align:center;font-size:13px;color:var(--mut)}
-.legend{display:grid;grid-template-columns:repeat(5,auto);gap:4px;margin-top:6px}.legend .card{margin:0 auto}.legend small{display:block;font-size:11px;line-height:1.2;margin-top:2px}.legend div:nth-child(5) small{color:var(--acc)}
+.legend{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:6px;text-align:center;color:var(--mut)}.legend .card{margin:0 auto}.legend small{display:block;font-size:11px;line-height:1.2;margin-top:2px}.legend div:nth-child(5) small{color:var(--acc)}
 .trick figure.x .card{opacity:.35;filter:grayscale(1)}
 @media(max-width:600px){.center{grid-template-columns:1fr}}
 .trick{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
@@ -200,7 +200,6 @@ body{padding-bottom:84px}
       <div>
         <div class="seats" id="seats"></div>
         <div class="center">
-          <div class="vira"><div>Manilhas</div><div id="vira" class="legend"></div></div>
           <div><div class="trick" id="trick"></div><div class="msg" id="tmsg"></div></div>
         </div>
         <div class="me">
@@ -213,6 +212,8 @@ body{padding-bottom:84px}
         <div class="panel"><h2>Placar</h2><table id="score"></table></div>
         <div class="panel"><h2>Mesa</h2><div id="log"></div>
         </div>
+        <div class="panel"><h2>Manilhas</h2><div id="vira" class="legend"></div>
+          <p class="status" id="gamerule" style="margin:10px 0 0"></p></div>
       </div>
     </div>
   </div>
@@ -864,6 +865,7 @@ function renderGame(v) {
     return `<div class="seat ${g.turn === id ? 'turn' : ''} ${p.lives <= 0 ? 'dead' : ''}"><div class="nm">${esc(p.name)}${g.dealer === id ? '<span class="dealer">D</span>' : ''}${st && !st.on ? '<span class="tag">offline</span>' : ''}${st?.mic ? '<span class="tag talk">falando</span>' : ''}</div><div class="lv">${si.lv}</div><div class="bt">${si.bt}</div><div class="mini">${mini}</div></div>`;
   }).join('');
   // centro
+  $('gamerule').textContent = 'Da mais fraca pra mais forte. A Fodinha só mata o Zap. ' + (g.opts.tieRule === 'suit' ? 'Cartas iguais: ganha o naipe maior (♦ < ♠ < ♥ < ♣).' : 'Cartas iguais se anulam em pares.');
   if (!$('vira').childElementCount) $('vira').innerHTML = F.MANILHAS.concat([F.FODINHA]).map((c) => `<div title="${F.MANILHA_NAME[c]}">${cardHTML(c, 'sm')}<small>${['7♦', 'Espadilha', '7♥', 'Zap', 'Fodinha'][F.MANILHAS.concat([F.FODINHA]).indexOf(c)]}</small></div>`).join('');
   const shown = g.trick.length ? g.trick : (g.phase === 'roundEnd' || g.phase === 'over') ? (g.lastTrick?.cards || []) : [];
   const win = g.trick.length ? (g.phase === 'trick' ? F.trickWinner(g.trick, g.opts) : null) : g.lastTrick?.winner;
