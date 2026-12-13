@@ -222,7 +222,7 @@ body{padding-bottom:84px}
           <li>Manilhas, da mais fraca pra mais forte: 7 de ouros, Espadilha (A de espadas), 7 de copas e Zap (4 de paus).</li>
           <li>Fodinha (4 de ouros) é a carta mais fraca, mas mata o Zap.</li>
           <li id="rule-tie">Cartas iguais se anulam em pares: a 1ª e a 2ª saem, uma 3ª igual vale.</li>
-          <li>1ª rodada com 1 carta na testa. Depois sobe 1 carta por rodada até o máximo e desce.</li>
+          <li>1ª rodada com 1 carta na testa, com aposta livre (o último pode fechar a soma). Depois sobe 1 carta por rodada até o máximo e desce.</li>
           <li>Perde 1 vida por vaza de diferença entre o pedido e o feito.</li>
         </ul>
       </div>
@@ -417,7 +417,7 @@ body{padding-bottom:84px}
   }
 
   function forbiddenBid(s, pid) {
-    if (!s.opts.dealerRestrict || pid !== s.dealer) return null;
+    if (!s.opts.dealerRestrict || pid !== s.dealer || s.cards === 1) return null; // rodada de 1 carta: aposta livre
     const sum = Object.values(s.bids).reduce((a, b) => a + b, 0);
     const f = s.cards - sum;
     return f >= 0 && f <= s.cards ? f : null;

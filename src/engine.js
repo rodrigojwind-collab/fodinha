@@ -141,7 +141,7 @@
   }
 
   function forbiddenBid(s, pid) {
-    if (!s.opts.dealerRestrict || pid !== s.dealer) return null;
+    if (!s.opts.dealerRestrict || pid !== s.dealer || s.cards === 1) return null; // rodada de 1 carta: aposta livre
     const sum = Object.values(s.bids).reduce((a, b) => a + b, 0);
     const f = s.cards - sum;
     return f >= 0 && f <= s.cards ? f : null;
