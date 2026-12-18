@@ -636,8 +636,10 @@ const slug = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 
 // Servidor de sinalização (padrão: nuvem gratuita do PeerJS). ?ps=host:porta para testes locais.
 const qs = new URLSearchParams(location.search);
+// Servidores TURN (repasse) ajudam quem está no 4G ou em rede com bloqueio. Preencha com as credenciais do metered.ca, se tiver.
+const TURN_SERVERS = [];
 function peerOpts() {
-  const o = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] } };
+  const o = { debug: 0, pingInterval: 4000, config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:global.stun.twilio.com:3478' }].concat(TURN_SERVERS), iceCandidatePoolSize: 4 } };
   const ps = qs.get('ps');
   if (ps) { const [h, p] = ps.split(':'); Object.assign(o, { host: h, port: +p, path: '/', secure: false }); }
   return o;
@@ -697,10 +699,21 @@ function openHostPeer(migrating, tries = 0) {
   });
   peer.on('disconnected', () => { setNet('Reconectando…'); setTimeout(() => { try { peer.reconnect(); } catch {} }, 1500); });
 }
+setInterval(() => {
+  if (!isHost) return;
+  const now = Date.now();
+  for (const [id, c] of Object.entries(H.conns)) {
+    if (c.hb && now - (c.last || now) > 12000) { try { c.close(); } catch {} continue; }
+    try { c.send({ t: 'ping' }); } catch {}
+  }
+}, 4000);
 function offlineStart() { setNet('Modo offline (só robôs)'); hostBroadcast(); show('lobby'); }
 
 function hostAccept(conn) {
+  conn.last = Date.now();
   conn.on('data', (m) => {
+    conn.last = Date.now();
+    if (m && m.t === 'pong') { conn.hb = true; return; }
     if (!m || typeof m !== 'object') return;
     if (m.t === 'hello') {
       const name = String(m.name || 'Jogador').slice(0, 16);
@@ -730,8 +743,8 @@ function hostAccept(conn) {
     if (s && H.conns[s.id] === conn) {
       delete H.conns[s.id]; s.on = false;
       if (!H.game) { seatLeft(s, true); return; }
-      addChat(null, `${s.name} caiu. Se não voltar em 30 s, um robô assume.`);
-      clearTimeout(s.drop); s.drop = setTimeout(() => { if (!s.on) seatLeft(s, false); }, 30000);
+      addChat(null, `${s.name} caiu. Se não voltar em 60 s, um robô assume.`);
+      clearTimeout(s.drop); s.drop = setTimeout(() => { if (!s.on) seatLeft(s, false); }, 60000);
       hostBroadcast();
     }
   });
@@ -863,7 +876,7 @@ function becomeHost(snap, you) {
   $('o-blind').checked = snap.opts.blindOne; $('o-restrict').checked = snap.opts.dealerRestrict;
   for (const s of H.seats) {
     if (s.id === you) { s.on = true; s.bot = false; continue; }
-    if (!s.bot) { s.on = false; s.drop = setTimeout(() => { if (!s.on) seatLeft(s, false); }, 30000); }
+    if (!s.bot) { s.on = false; s.drop = setTimeout(() => { if (!s.on) seatLeft(s, false); }, 60000); }
   }
   if (H.rematch) { H.rematch.until = Date.now() + Math.max(5000, H.rematch.until - Date.now()); clearTimeout(H.rtimer); H.rtimer = setTimeout(resolveRematch, H.rematch.until - Date.now()); }
   addChat(null, 'Você agora é o dono da sala.');
@@ -919,9 +932,16 @@ function guestJoin(c) {
 }
 function connectHost() {
   const me = peer;
-  const c = peer.connect(PREFIX + code, { reliable: true }); hostConn = c;
-  c.on('open', () => { lost = 0; c.send({ t: 'hello', key: myKey, name: myName() }); setNet('Conectado'); location.hash = code; });
+  if (!me || me.destroyed) return;
+  if (me.disconnected) { try { me.reconnect(); } catch {} setTimeout(() => { if (peer === me && !isHost) connectHost(); }, 2000); return; }
+  const c = peer.connect(PREFIX + code, { reliable: true }); hostConn = c; c.last = Date.now();
+  const retry = () => { if (peer === me && !isHost && hostConn === c && !c.byed) { try { c.close(); } catch {} hostConn = null; setNet('Reconectando…'); setTimeout(() => { if (peer === me && !isHost && !hostConn) connectHost(); }, 800); } };
+  c.openTimer = setTimeout(() => { if (!c.open) retry(); }, 10000);
+  c.watch = setInterval(() => { if (c.byed || hostConn !== c) { clearInterval(c.watch); return; } if (c.open && Date.now() - c.last > 12000) { clearInterval(c.watch); retry(); } }, 3000);
+  c.on('open', () => { clearTimeout(c.openTimer); lost = 0; c.last = Date.now(); c.send({ t: 'hello', key: myKey, name: myName() }); setNet('Conectado'); location.hash = code; });
   c.on('data', (m) => {
+    c.last = Date.now();
+    if (m?.t === 'ping') { try { c.send({ t: 'pong' }); } catch {} return; }
     if (m?.t === 'state') receive(m.v);
     else if (m?.t === 'err') toast(m.msg);
     else if (m?.t === 'bye') { c.byed = true; goHome(m.msg); }
@@ -929,10 +949,12 @@ function connectHost() {
     else if (m?.t === 'host') { c.byed = true; becomeHost(m.snap, m.you); }
   });
   c.on('close', () => {
+    clearInterval(c.watch); clearTimeout(c.openTimer);
     if (c.byed || peer !== me || isHost || hostConn !== c) return;
     setNet('Conexão caiu, tentando voltar…');
-    setTimeout(() => { if (peer === me && !isHost && hostConn === c) connectHost(); }, 2500);
+    setTimeout(() => { if (peer === me && !isHost && hostConn === c) connectHost(); }, 1500);
   });
+  c.on('error', () => retry());
 }
 
 function send(a) { if (isHost) hostAct(myId, a); else if (hostConn?.open) hostConn.send({ t: 'act', a }); else toast('Sem conexão'); }
@@ -1092,6 +1114,10 @@ $('copylink').addEventListener('click', async () => {
 $('sharebtn').addEventListener('click', async () => {
   try { await navigator.share({ title: 'Fodinha', text: inviteText(view) }); } catch {}
 });
+if (qs.get('ps')) window.__fod = { get hostConn() { return hostConn; }, get H() { return H; } }; // só em teste local
+let wake = null;
+async function keepAwake() { try { if (view && !wake && navigator.wakeLock && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch {} }
+setInterval(keepAwake, 5000);
 // Ao voltar do WhatsApp, reconecta rápido se a conexão caiu.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !peer) return;
