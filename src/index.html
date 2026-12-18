@@ -303,7 +303,7 @@ const qs = new URLSearchParams(location.search);
 // Servidores TURN (repasse) ajudam quem está no 4G ou em rede com bloqueio. Preencha com as credenciais do metered.ca, se tiver.
 const TURN_SERVERS = [];
 function peerOpts() {
-  const o = { debug: 0, pingInterval: 4000, config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:global.stun.twilio.com:3478' }].concat(TURN_SERVERS), iceCandidatePoolSize: 4 } };
+  const o = { debug: 0, pingInterval: 4000, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }].concat(TURN_SERVERS) } };
   const ps = qs.get('ps');
   if (ps) { const [h, p] = ps.split(':'); Object.assign(o, { host: h, port: +p, path: '/', secure: false }); }
   return o;
@@ -367,7 +367,7 @@ setInterval(() => {
   if (!isHost) return;
   const now = Date.now();
   for (const [id, c] of Object.entries(H.conns)) {
-    if (c.hb && now - (c.last || now) > 12000) { try { c.close(); } catch {} continue; }
+    if (c.hb && now - (c.last || now) > 25000) { try { c.close(); } catch {} continue; }
     try { c.send({ t: 'ping' }); } catch {}
   }
 }, 4000);
@@ -600,12 +600,12 @@ function connectHost() {
   if (me.disconnected) { try { me.reconnect(); } catch {} setTimeout(() => { if (peer === me && !isHost) connectHost(); }, 2000); return; }
   const c = peer.connect(PREFIX + code, { reliable: true }); hostConn = c; c.last = Date.now();
   const retry = () => { if (peer === me && !isHost && hostConn === c && !c.byed) { try { c.close(); } catch {} hostConn = null; setNet('Reconectando…'); setTimeout(() => { if (peer === me && !isHost && !hostConn) connectHost(); }, 800); } };
-  c.openTimer = setTimeout(() => { if (!c.open) retry(); }, 10000);
-  c.watch = setInterval(() => { if (c.byed || hostConn !== c) { clearInterval(c.watch); return; } if (c.open && Date.now() - c.last > 12000) { clearInterval(c.watch); retry(); } }, 3000);
+  c.openTimer = setTimeout(() => { if (!c.open) retry(); }, 30000);
+  c.watch = setInterval(() => { if (c.byed || hostConn !== c) { clearInterval(c.watch); return; } if (c.open && c.hb && Date.now() - c.last > 25000) { clearInterval(c.watch); retry(); } }, 3000);
   c.on('open', () => { clearTimeout(c.openTimer); lost = 0; c.last = Date.now(); c.send({ t: 'hello', key: myKey, name: myName() }); setNet('Conectado'); location.hash = code; });
   c.on('data', (m) => {
     c.last = Date.now();
-    if (m?.t === 'ping') { try { c.send({ t: 'pong' }); } catch {} return; }
+    if (m?.t === 'ping') { c.hb = true; try { c.send({ t: 'pong' }); } catch {} return; }
     if (m?.t === 'state') receive(m.v);
     else if (m?.t === 'err') toast(m.msg);
     else if (m?.t === 'bye') { c.byed = true; goHome(m.msg); }
@@ -618,7 +618,7 @@ function connectHost() {
     setNet('Conexão caiu, tentando voltar…');
     setTimeout(() => { if (peer === me && !isHost && hostConn === c) connectHost(); }, 1500);
   });
-  c.on('error', () => retry());
+  c.on('error', () => { if (!c.open) retry(); });
 }
 
 function send(a) { if (isHost) hostAct(myId, a); else if (hostConn?.open) hostConn.send({ t: 'act', a }); else toast('Sem conexão'); }
