@@ -128,6 +128,9 @@ dialog h2{color:var(--acc);font-size:30px;margin-bottom:12px}
 .tag.talk{background:#e0344a;color:#fff}
 body{padding-bottom:84px}
 #gtools{display:none}
+.invite{margin-top:10px}
+.wa{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;background:#25d366;color:#06331a;font-weight:800;text-decoration:none}
+.wa:focus-visible{outline:3px solid #fff;outline-offset:2px}
 /* Computador: mesa a esquerda, vez e suas cartas a direita, tudo numa tela; placar e manilhas embaixo */
 @media (min-width:901px) and (min-height:501px){
   #game .wrap{padding:12px 16px;max-width:1600px}
@@ -214,7 +217,7 @@ body{padding-bottom:84px}
       <div class="panel">
         <div class="status">Sala</div>
         <div class="code" id="lcode"></div>
-        <div class="row"><button id="copylink" class="sec">Copiar link do convite</button><span class="status" id="linktext"></span></div>
+        <div class="row invite"><a id="wabtn" class="wa" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>Convidar no WhatsApp</a><button id="sharebtn" class="sec hide">Compartilhar</button><button id="copylink" class="sec">Copiar link</button></div><p class="status" id="linktext" style="margin:6px 0 0"></p>
         <h2 style="font-size:22px;margin-top:18px">Na mesa</h2>
         <ul class="plist" id="plist"></ul>
         <div class="row" id="hostbtns">
@@ -948,7 +951,9 @@ function receive(v) {
 function renderLobby(v) {
   $('lcode').textContent = v.roomName || v.code;
   const link = inviteLink(v.code);
-  $('linktext').textContent = link ? link.replace(/^https?:\/\//, '') : 'Mande o código pros amigos';
+  $('linktext').textContent = link ? link.replace(/^https?:\/\//, '') : 'Mande o nome da sala pros amigos';
+  $('wabtn').href = 'https://wa.me/?text=' + encodeURIComponent(inviteText(v));
+  $('sharebtn').classList.toggle('hide', !(navigator.share && link));
   $('plist').innerHTML = v.seats.map((s) => `<li><span>${esc(s.name)}${s.id === v.me ? ' (você)' : ''}</span>${s.id === v.hostId ? '<span class="tag">dono</span>' : ''}${s.bot ? '<span class="tag">robô</span>' : ''}${!s.on ? '<span class="tag">offline</span>' : ''}${s.mic ? '<span class="tag talk">falando</span>' : ''}${isHost && s.id !== v.me ? `<button class="sec" data-kick="${esc(s.id)}" aria-label="Tirar">✕</button>` : ''}</li>`).join('');
   $('hostbtns').classList.toggle('hide', !isHost);
   const full = v.seats.length >= v.cap, maxC = Math.floor(F.DECK_SIZE / v.cap);
@@ -1075,10 +1080,23 @@ $('plist').addEventListener('click', (e) => {
 });
 $('start').addEventListener('click', hostStart);
 $('opts').addEventListener('change', () => { if (isHost) hostBroadcast(); });
+// Convite: texto com o link da sala. O WhatsApp abre já pra escolher os contatos.
+function inviteText(v) {
+  const name = (v && v.roomName) || H.roomName || code, link = inviteLink((v && v.code) || code);
+  return link ? `Bora jogar Fodinha? Entra na sala "${name}": ${link}` : `Bora jogar Fodinha? Nome da sala: ${name}`;
+}
 $('copylink').addEventListener('click', async () => {
-  const link = inviteLink(code);
-  const txt = link ? `Bora jogar Fodinha? Entra na sala ${H.roomName || code}: ${link}` : `Bora jogar Fodinha? Nome da sala: ${H.roomName || code}`;
+  const txt = inviteText(view);
   try { await navigator.clipboard.writeText(txt); toast('Convite copiado! Manda no grupo.'); } catch { toast(txt); }
+});
+$('sharebtn').addEventListener('click', async () => {
+  try { await navigator.share({ title: 'Fodinha', text: inviteText(view) }); } catch {}
+});
+// Ao voltar do WhatsApp, reconecta rápido se a conexão caiu.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !peer) return;
+  try { if (peer.disconnected && !peer.destroyed) peer.reconnect(); } catch {}
+  if (!isHost && view && hostConn && !hostConn.open) try { connectHost(); } catch {}
 });
 $('bids').addEventListener('click', (e) => { const b = e.target.closest('[data-bid]'); if (b) send({ type: 'bid', n: +b.dataset.bid }); });
 function playFromEl(el) { const c = el?.dataset.c; if (c) send({ type: 'play', card: c }); }
