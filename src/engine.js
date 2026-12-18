@@ -133,6 +133,7 @@
     s.vira = null;
     s.trick = [];
     s.lastTrick = null;
+    s.seen = [];
     s.leader = order[0];
     s.turn = order[0];
     s.phase = 'bid';
@@ -168,6 +169,7 @@
     if (i < 0) throw new Error('Carta não está na mão');
     h.splice(i, 1);
     s.trick.push({ pid, card });
+    (s.seen || (s.seen = [])).push(card);
     if (s.trick.length === alive(s).length) {
       s.phase = 'trick';
       s.turn = null;
@@ -230,27 +232,86 @@
     return v;
   }
 
-  // Robô simples para completar mesa / testes
-  function botAction(s, pid) {
-    const m = null;
-    if (s.phase === 'bid') {
-      let est;
-      if (s.cards === 1 && s.opts.blindOne) {
-        const seen = Object.entries(s.hands).filter(([id]) => id !== pid).map(([, h]) => power(h[0], m));
-        const myGuess = 4; // média
-        est = seen.every((p) => p < myGuess) ? 1 : 0;
-      } else {
-        est = s.hands[pid].filter((c) => power(c) >= 4).length;
+  // ---------- Robô ----------
+  // Chance de nenhum dos D cartas desconhecidas (de U) ser uma das T ameaças.
+  function pSafe(U, T, D) {
+    if (T <= 0) return 1;
+    let p = 1;
+    for (let i = 0; i < D; i++) { if (U - i <= 0) break; p *= Math.max(0, U - T - i) / (U - i); }
+    return p;
+  }
+  // Cartas que tomariam (ou anulariam) a carta c se jogadas depois dela.
+  function threats(c, pool, opts) {
+    return pool.filter((x) => trickWinner([{ pid: 'a', card: c }, { pid: 'b', card: x }], opts) !== 'a').length;
+  }
+  function unknownPool(s, pid, extraKnown) {
+    const known = new Set([...(s.hands[pid] || []), ...(s.seen || []), ...(extraKnown || [])]);
+    return newDeck().filter((c) => !known.has(c));
+  }
+  function botBid(s, pid) {
+    const n = alive(s).length, o = s.opts;
+    let est;
+    if (s.cards === 1 && o.blindOne) {
+      // Vejo a carta dos outros: quantas cartas possíveis pra mim ganhariam deles?
+      const vis = Object.entries(s.hands).filter(([id]) => id !== pid).map(([id, h]) => ({ pid: id, card: h[0] }));
+      const pool = unknownPool(s, pid, vis.map((v) => v.card)).filter((c) => !(s.hands[pid] || []).includes(c));
+      const mine = (s.hands[pid] || []).concat(pool); // minha carta é uma destas
+      const wins = mine.filter((c) => trickWinner(vis.concat([{ pid, card: c }]), o) === pid).length;
+      est = wins / mine.length > 0.5 ? 1 : 0;
+    } else {
+      const hand = s.hands[pid], pool = unknownPool(s, pid);
+      const U = pool.length, D = Math.round((n - 1) * s.cards * 0.2); // fator ajustado em simulação (robô x robô)
+      let sum = 0;
+      for (const c of hand) {
+        if (c === FODINHA) { sum += hand.length > 1 ? 0.05 : 0; continue; }
+        sum += pSafe(U, threats(c, pool, o), D);
       }
+      est = Math.round(sum);
       est = Math.max(0, Math.min(s.cards, est));
-      if (forbiddenBid(s, pid) === est) est = est > 0 ? est - 1 : est + 1;
+      const f = forbiddenBid(s, pid);
+      if (f === est) est = sum >= est ? Math.min(s.cards, est + 1) : Math.max(0, est - 1);
+      if (f === est) est = est > 0 ? est - 1 : est + 1;
       return { type: 'bid', n: est };
     }
-    if (s.phase === 'play') {
-      const h = s.hands[pid].slice().sort((a, b) => power(a, m) - power(b, m));
-      const need = s.bids[pid] - s.taken[pid];
-      return { type: 'play', card: need > 0 ? h[h.length - 1] : h[0] };
+    if (forbiddenBid(s, pid) === est) est = est > 0 ? est - 1 : est + 1;
+    return { type: 'bid', n: est };
+  }
+  function botPlay(s, pid) {
+    const o = s.opts, hand = s.hands[pid];
+    if (hand.length === 1) return { type: 'play', card: hand[0] };
+    const need = s.bids[pid] - s.taken[pid];
+    const order = alive(s).map((p) => p.id);
+    const played = new Set(s.trick.map((t) => t.pid));
+    const after = order.filter((id) => id !== pid && !played.has(id));
+    const D = after.reduce((a, id) => a + (s.hands[id] ? s.hands[id].length : 0), 0);
+    const pool = unknownPool(s, pid);
+    const pw = (c) => power(c, o);
+    const opts = hand.map((c) => {
+      const winsNow = trickWinner(s.trick.concat([{ pid, card: c }]), o) === pid;
+      const hold = winsNow ? (after.length ? pSafe(pool.length, threats(c, pool, o), D) : 1) : 0;
+      return { c, winsNow, hold, p: pw(c) };
+    });
+    const byP = (a, b) => a.p - b.p;
+    if (need > 0) {
+      // Quer fazer: a menor carta que ganha e deve segurar; senão a melhor chance; se não ganha nada, joga a pior.
+      const win = opts.filter((x) => x.winsNow).sort(byP);
+      if (win.length) {
+        const good = win.find((x) => x.hold >= 0.6);
+        const pick = good || win.reduce((a, b) => (b.hold > a.hold ? b : a));
+        if (!s.trick.length && pick.hold < 0.35 && need < hand.length) return { type: 'play', card: opts.slice().sort(byP)[0].c };
+        return { type: 'play', card: pick.c };
+      }
+      return { type: 'play', card: opts.slice().sort(byP)[0].c };
     }
+    // Não quer fazer: descarta a maior carta que perde; se todas ganham, a que tem mais chance de ser tomada.
+    const lose = opts.filter((x) => !x.winsNow).sort(byP);
+    if (lose.length) return { type: 'play', card: lose[lose.length - 1].c };
+    const risky = opts.slice().sort((a, b) => a.hold - b.hold || a.p - b.p);
+    return { type: 'play', card: risky[0].c };
+  }
+  function botAction(s, pid) {
+    if (s.phase === 'bid') return botBid(s, pid);
+    if (s.phase === 'play') return botPlay(s, pid);
     return null;
   }
 
